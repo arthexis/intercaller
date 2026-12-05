@@ -21,10 +21,10 @@ class ManifestTests(unittest.TestCase):
     def test_deterministic(self):
         f = self.check(self.data)
         self.assertEqual(intercaller.generate(f), intercaller.generate(intercaller.registry([DEMO])))
-        self.assertIn("ick_linelabel(5800);", intercaller.generate(f))
+        self.assertIn("ick_linelabel(15800);", intercaller.generate(f))
 
     def test_invalid(self):
-        for key, value in [("label", 1000), ("label", True), ("permission", "execute"),
+        for key, value in [("label", 1000), ("label", 5000), ("label", True), ("permission", "execute"),
                            ("result", ".9"), ("name", "x;foo"),
                            ("transport", {"type": "cli", "operation": "identity"}),
                            ("argument", {"register":".1", "min":0, "max":65536})]:

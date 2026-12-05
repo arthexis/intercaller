@@ -1,0 +1,19 @@
+#!/usr/bin/python3
+"""Hardware-free managed dispatcher fixture; never accesses devices."""
+import json
+import sys
+from pathlib import Path
+
+base = Path(__file__).parent
+args = sys.argv[1:]
+with (base / "calls.jsonl").open("a") as stream:
+    stream.write(json.dumps(args) + "\n")
+if (base / "reject").exists():
+    print('{"ok":false}')
+    raise SystemExit(1)
+if args[:3] == ["lcd", "interactive", "publish"]:
+    print('{"ok":true,"generation":"fixture"}')
+elif args[:2] == ["sound", "play"]:
+    print("fixture completed (no audio)")
+else:
+    raise SystemExit(64)

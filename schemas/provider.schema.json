@@ -41,8 +41,8 @@
           },
           "label": {
             "type": "integer",
-            "minimum": 5000,
-            "maximum": 5899
+            "minimum": 15000,
+            "maximum": 15899
           },
           "argument": {
             "type": "object",
@@ -132,6 +132,195 @@
                     "maximum": 5000
                   }
                 }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "type",
+                  "executable",
+                  "operation",
+                  "presets",
+                  "timeout_ms"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "lcd-sound"
+                  },
+                  "executable": {
+                    "type": "string",
+                    "maxLength": 512,
+                    "pattern": "^/[A-Za-z0-9_./-]*/gway-lcd-sound$"
+                  },
+                  "operation": {
+                    "const": "named"
+                  },
+                  "presets": {
+                    "type": "object",
+                    "minProperties": 1,
+                    "maxProperties": 32,
+                    "propertyNames": {
+                      "pattern": "^(0|[1-9][0-9]{0,9})$"
+                    },
+                    "additionalProperties": {
+                      "enum": [
+                        "attention",
+                        "busy",
+                        "critical",
+                        "email",
+                        "error",
+                        "noise",
+                        "notice",
+                        "ok",
+                        "undervoltage",
+                        "warning"
+                      ]
+                    }
+                  },
+                  "timeout_ms": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5000
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "type",
+                  "executable",
+                  "operation",
+                  "presets",
+                  "timeout_ms"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "lcd-sound"
+                  },
+                  "executable": {
+                    "type": "string",
+                    "maxLength": 512,
+                    "pattern": "^/[A-Za-z0-9_./-]*/gway-lcd-sound$"
+                  },
+                  "operation": {
+                    "const": "publish"
+                  },
+                  "presets": {
+                    "type": "object",
+                    "minProperties": 1,
+                    "maxProperties": 32,
+                    "propertyNames": {
+                      "pattern": "^(0|[1-9][0-9]{0,9})$"
+                    },
+                    "additionalProperties": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "message_id",
+                        "lines",
+                        "ttl_seconds"
+                      ],
+                      "properties": {
+                        "message_id": {
+                          "type": "string",
+                          "pattern": "^intercaller:[a-z0-9_-]{1,48}$"
+                        },
+                        "lines": {
+                          "type": "array",
+                          "minItems": 2,
+                          "maxItems": 2,
+                          "items": {
+                            "type": "string",
+                            "maxLength": 128,
+                            "pattern": "^[ -~]*$"
+                          }
+                        },
+                        "ttl_seconds": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 300
+                        }
+                      }
+                    }
+                  },
+                  "timeout_ms": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5000
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "type",
+                  "executable",
+                  "operation",
+                  "presets",
+                  "timeout_ms"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "lcd-sound"
+                  },
+                  "executable": {
+                    "type": "string",
+                    "maxLength": 512,
+                    "pattern": "^/[A-Za-z0-9_./-]*/gway-lcd-sound$"
+                  },
+                  "operation": {
+                    "const": "sequence"
+                  },
+                  "presets": {
+                    "type": "object",
+                    "minProperties": 1,
+                    "maxProperties": 32,
+                    "propertyNames": {
+                      "pattern": "^(0|[1-9][0-9]{0,9})$"
+                    },
+                    "additionalProperties": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 12,
+                      "items": {
+                        "type": "array",
+                        "minItems": 3,
+                        "maxItems": 3,
+                        "prefixItems": [
+                          {
+                            "anyOf": [
+                              {
+                                "const": 0
+                              },
+                              {
+                                "type": "integer",
+                                "minimum": 80,
+                                "maximum": 4000
+                              }
+                            ]
+                          },
+                          {
+                            "type": "integer",
+                            "minimum": 10,
+                            "maximum": 400
+                          },
+                          {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 400
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "timeout_ms": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5000
+                  }
+                }
               }
             ]
           }
@@ -193,6 +382,26 @@
                 }
               }
             }
+          },
+          {
+            "if": {
+              "properties": {
+                "transport": {
+                  "properties": {
+                    "type": {
+                      "const": "lcd-sound"
+                    }
+                  }
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "permission": {
+                  "const": "execute"
+                }
+              }
+            }
           }
         ]
       }
@@ -213,8 +422,8 @@
             "items": {
               "properties": {
                 "label": {
-                  "minimum": 5000,
-                  "maximum": 5099
+                  "minimum": 15000,
+                  "maximum": 15099
                 }
               }
             }
@@ -236,8 +445,8 @@
             "items": {
               "properties": {
                 "label": {
-                  "minimum": 5100,
-                  "maximum": 5199
+                  "minimum": 15100,
+                  "maximum": 15199
                 }
               }
             }
@@ -259,8 +468,38 @@
             "items": {
               "properties": {
                 "label": {
-                  "minimum": 5800,
-                  "maximum": 5899
+                  "minimum": 15800,
+                  "maximum": 15899
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "provider": {
+            "not": {
+              "const": "lcd-sound"
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "functions": {
+            "items": {
+              "properties": {
+                "transport": {
+                  "not": {
+                    "properties": {
+                      "type": {
+                        "const": "lcd-sound"
+                      }
+                    }
+                  }
                 }
               }
             }

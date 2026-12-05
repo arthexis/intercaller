@@ -1,0 +1,93 @@
+{
+  "version": 1,
+  "provider": "lcd-sound",
+  "functions": [
+    {
+      "name": "play_named",
+      "label": 15001,
+      "argument": {
+        "register": ".1",
+        "min": 1,
+        "max": 10
+      },
+      "result": ".8",
+      "permission": "execute",
+      "transport": {
+        "type": "lcd-sound",
+        "executable": "/home/example/.local/bin/gway-lcd-sound",
+        "operation": "named",
+        "presets": {
+          "1": "ok",
+          "2": "notice",
+          "3": "warning",
+          "4": "error",
+          "5": "critical",
+          "6": "attention",
+          "7": "busy",
+          "8": "email",
+          "9": "noise",
+          "10": "undervoltage"
+        },
+        "timeout_ms": 5000
+      }
+    },
+    {
+      "name": "publish",
+      "label": 15002,
+      "argument": {
+        "register": ".1",
+        "min": 1,
+        "max": 1
+      },
+      "result": ".8",
+      "permission": "execute",
+      "transport": {
+        "type": "lcd-sound",
+        "executable": "/home/example/.local/bin/gway-lcd-sound",
+        "operation": "publish",
+        "presets": {
+          "1": {
+            "message_id": "intercaller:ready",
+            "lines": [
+              "INTERCALLER",
+              "READY"
+            ],
+            "ttl_seconds": 15
+          }
+        },
+        "timeout_ms": 5000
+      }
+    },
+    {
+      "name": "play_sequence",
+      "label": 15003,
+      "argument": {
+        "register": ".1",
+        "min": 1,
+        "max": 1
+      },
+      "result": ".8",
+      "permission": "execute",
+      "transport": {
+        "type": "lcd-sound",
+        "executable": "/home/example/.local/bin/gway-lcd-sound",
+        "operation": "sequence",
+        "presets": {
+          "1": [
+            [
+              440,
+              120,
+              30
+            ],
+            [
+              660,
+              120,
+              0
+            ]
+          ]
+        },
+        "timeout_ms": 5000
+      }
+    }
+  ]
+}

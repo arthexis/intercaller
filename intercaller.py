@@ -3,6 +3,7 @@ import argparse
 import hashlib
 import json
 import os
+import pwd
 import re
 import selectors
 import signal
@@ -13,9 +14,10 @@ from pathlib import Path
 
 NAME = re.compile(r"[a-z][a-z0-9_-]{0,47}\Z")
 REGISTER = re.compile(r"[.:][1-8]\Z")
-RANGES = {"lcd-sound": (5000, 5099), "agentops": (5100, 5199), "demo": (5800, 5899)}
+RANGES = {"lcd-sound": (15000, 15099), "agentops": (15100, 15199), "demo": (15800, 15899)}
 OK, INVALID, DENIED, UNAVAILABLE, TIMEOUT, FAILED = range(6)
 MAX_OUTPUT = 4096
+SOUNDS = frozenset(('attention','busy','critical','email','error','noise','notice','ok','undervoltage','warning'))
 
 def require(condition, message):
     if not condition:
@@ -83,9 +85,79 @@ def validate_function(f, provider):
         require(all(a == "{value}" or ("{" not in a and "}" not in a) for a in argv[1:]),
                 "placeholder must be a complete argv element")
         require(type(t["timeout_ms"]) is int and 1 <= t["timeout_ms"] <= 5000, "invalid deadline")
+    elif t.get("type") == "lcd-sound":
+        validate_lcd(f, provider)
     else:
         raise ValueError("unsupported transport")
     return f
+
+def validate_lcd(f, provider):
+    t = f["transport"]
+    exact(t, ("type", "executable", "operation", "presets", "timeout_ms"))
+    require(provider == "lcd-sound" and f["permission"] == "execute", "LCD execute grant required")
+    exe = t["executable"]
+    require(type(exe) is str and len(exe) <= 512 and re.fullmatch(r"/[A-Za-z0-9_./-]+", exe)
+            and Path(exe).name == "gway-lcd-sound", "expected absolute managed dispatcher path")
+    require(type(t["timeout_ms"]) is int and 1 <= t["timeout_ms"] <= 5000, "invalid deadline")
+    op, presets = t["operation"], t["presets"]
+    require(op in ("named", "publish", "sequence"), "invalid LCD operation")
+    require(type(presets) is dict and 1 <= len(presets) <= 32, "invalid presets")
+    for key, item in presets.items():
+        require(re.fullmatch(r"(?:0|[1-9][0-9]{0,9})", key)
+                and f["argument"]["min"] <= int(key) <= f["argument"]["max"], "invalid preset id")
+        if op == "named":
+            require(type(item) is str and item in SOUNDS, "unknown sound")
+        elif op == "publish":
+            exact(item, ("message_id", "lines", "ttl_seconds"))
+            require(type(item["message_id"]) is str
+                    and re.fullmatch(r"intercaller:[a-z0-9_-]{1,48}", item["message_id"]), "invalid owned message id")
+            require(type(item["lines"]) is list and len(item["lines"]) == 2
+                    and all(type(line) is str and len(line) <= 128
+                            and all(32 <= ord(c) <= 126 for c in line) for line in item["lines"]), "invalid LCD lines")
+            require(type(item["ttl_seconds"]) is int and 1 <= item["ttl_seconds"] <= 300, "invalid TTL")
+        else:
+            require(type(item) is list and 1 <= len(item) <= 12, "invalid sequence length")
+            for note in item:
+                require(type(note) is list and len(note) == 3, "invalid note")
+                hz, duration, pause = note
+                require(type(hz) is int and (hz == 0 or 80 <= hz <= 4000)
+                        and type(duration) is int and 10 <= duration <= 400
+                        and type(pause) is int and 0 <= pause <= 400, "invalid note values")
+            # Keep the actual sequence within the scalar runtime's 5-second budget.
+            require(sum(note[1] + note[2] for note in item) <= 3000, "sequence exceeds time budget")
+
+def lcd_argv(t, value):
+    item = t["presets"].get(str(value))
+    if item is None:
+        return None
+    prefix = [t["executable"]]
+    if t["operation"] == "named":
+        return prefix + ["sound", "play", item]
+    if t["operation"] == "publish":
+        return prefix + ["lcd", "interactive", "publish", canonical(
+            dict(item, priority="normal", dismissible=True))]
+    return prefix + ["sound", "play", "--sequence", canonical({
+        "format":"gway-piano-v1",
+        "notes":[[hz, duration/1000, pause/1000] for hz,duration,pause in item]})]
+
+def lcd_environment(executable):
+    # Resolve the service account, never take HOME/PATH/force-local flags from callers.
+    home = pwd.getpwuid(os.getuid()).pw_dir
+    runtime = f"/run/user/{os.getuid()}"
+    return {"HOME":home, "XDG_RUNTIME_DIR":runtime,
+            "PATH":str(Path(executable).parent)+":/usr/local/bin:/usr/bin:/bin",
+            "LANG":"C", "LC_ALL":"C"}
+
+def dispatch_lcd(t, value):
+    argv = lcd_argv(t, value)
+    if argv is None:
+        return INVALID, 0, 0
+    try:
+        env = lcd_environment(t["executable"])
+    except (KeyError, OSError):
+        return UNAVAILABLE, 0, 0
+    return bounded_process(argv, t["timeout_ms"], env=env,
+                           mode="broker" if t["operation"] == "publish" else "exit")
 
 def load(path):
     obj = read_json(path)
@@ -134,11 +206,14 @@ def grant_for(f):
 
 def bounded_cli(t, value, maximum):
     argv = [str(value) if a == "{value}" else a for a in t["argv"]]
-    deadline = time.monotonic() + t["timeout_ms"] / 1000
+    return bounded_process(argv, t["timeout_ms"], maximum=maximum)
+
+def bounded_process(argv, timeout_ms, maximum=65535, env=None, mode="scalar"):
+    deadline = time.monotonic() + timeout_ms / 1000
     try:
         proc = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                 stderr=subprocess.PIPE, start_new_session=True,
-                                env={"PATH": "/usr/bin:/bin", "LANG": "C", "LC_ALL": "C"},
+                                env=env if env is not None else {"PATH": "/usr/bin:/bin", "LANG": "C", "LC_ALL": "C"},
                                 cwd="/", close_fds=True)
     except OSError:
         return UNAVAILABLE, 0, 0
@@ -172,6 +247,17 @@ def bounded_cli(t, value, maximum):
             return TIMEOUT, 0, 0
         if code:
             return FAILED, 0, 2
+        if mode == "exit":
+            # Successful CLI completion does not imply sound was audible (mute respected).
+            return OK, 1, 0
+        if mode == "broker":
+            try:
+                reply = parse(output)
+                if type(reply) is dict and reply.get("ok") is True:
+                    return OK, 1, 0
+            except (ValueError, UnicodeError):
+                pass
+            return FAILED, 0, 3
         if not re.fullmatch(rb"(?:0|[1-9][0-9]{0,9})\n?", output):
             return FAILED, 0, 3
         result = int(output)
@@ -202,6 +288,8 @@ def dispatch(f, value, grants):
     t = f["transport"]
     if t["type"] == "mock":
         return OK, value, 0
+    if t["type"] == "lcd-sound":
+        return dispatch_lcd(t, value)
     return bounded_cli(t, value, 65535 if f["result"][0] == "." else 4294967295)
 
 def c_string(s):
