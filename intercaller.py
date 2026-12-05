@@ -1,15 +1,21 @@
-"""Intercaller v1: strict manifest loader and deterministic native mock bindings."""
+"""Strict scalar provider ABI, dispatcher, and native binding generator."""
 import argparse
+import hashlib
 import json
+import os
 import re
+import selectors
+import signal
+import subprocess
+import sys
+import time
 from pathlib import Path
 
 NAME = re.compile(r"[a-z][a-z0-9_-]{0,47}\Z")
 REGISTER = re.compile(r"[.:][1-8]\Z")
-RANGES = {"lcd-sound": (5000, 5099), "agentops": (5100, 5199),
-          "demo": (5800, 5899)}
-# Reserved ABI outputs: .9 status, .10 provider error, :9 correlation, :10 handle.
-# P0 only implements synchronous scalar mock calls.
+RANGES = {"lcd-sound": (5000, 5099), "agentops": (5100, 5199), "demo": (5800, 5899)}
+OK, INVALID, DENIED, UNAVAILABLE, TIMEOUT, FAILED = range(6)
+MAX_OUTPUT = 4096
 
 def require(condition, message):
     if not condition:
@@ -21,101 +27,239 @@ def exact(obj, keys):
 def uint(value, maximum):
     return type(value) is int and 0 <= value <= maximum
 
+def unique(pairs):
+    obj = {}
+    for k, v in pairs:
+        require(k not in obj, "duplicate JSON key")
+        obj[k] = v
+    return obj
+
+def parse(raw):
+    return json.loads(raw, object_pairs_hook=unique,
+                      parse_constant=lambda _: (_ for _ in ()).throw(ValueError("nonfinite JSON")))
+
+def read_json(path):
+    with Path(path).open("rb") as stream:
+        raw = stream.read(262145)
+    require(len(raw) <= 262144, "configuration exceeds limit")
+    return parse(raw)
+
+def canonical(obj):
+    return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+
+def fingerprint(f):
+    return hashlib.sha256(canonical(f).encode("ascii")).hexdigest()
+
+def validate_function(f, provider):
+    exact(f, ("name", "label", "argument", "result", "permission", "transport"))
+    require(type(provider) is str and provider in RANGES, "unknown provider")
+    low, high = RANGES[provider]
+    require(type(f["name"]) is str and NAME.fullmatch(f["name"]), "invalid name")
+    require(type(f["label"]) is int and low <= f["label"] <= high, "invalid label")
+    arg = f["argument"]
+    exact(arg, ("register", "min", "max"))
+    reg = arg["register"]
+    require(type(reg) is str and REGISTER.fullmatch(reg), "invalid input register")
+    limit = 65535 if reg[0] == "." else 4294967295
+    require(uint(arg["min"], limit) and uint(arg["max"], limit)
+            and arg["min"] <= arg["max"], "invalid argument bounds")
+    result = f["result"]
+    require(type(result) is str and REGISTER.fullmatch(result)
+            and result[0] == reg[0] and result != reg, "invalid result register")
+    require(f["permission"] in ("read", "execute"), "invalid permission")
+    t = f["transport"]
+    require(type(t) is dict, "invalid transport")
+    if t.get("type") == "mock":
+        exact(t, ("type", "operation"))
+        require(t["operation"] == "identity" and f["permission"] == "read", "invalid mock")
+    elif t.get("type") == "cli":
+        exact(t, ("type", "argv", "timeout_ms"))
+        argv = t["argv"]
+        require(type(argv) is list and 1 <= len(argv) <= 16, "invalid argv")
+        require(all(type(a) is str and 0 < len(a) <= 512 and a.isascii()
+                    and all(32 <= ord(c) <= 126 for c in a) for a in argv), "invalid argv element")
+        require(argv[0].startswith("/") and "{" not in argv[0] and "}" not in argv[0],
+                "absolute executable required")
+        require(all(a == "{value}" or ("{" not in a and "}" not in a) for a in argv[1:]),
+                "placeholder must be a complete argv element")
+        require(type(t["timeout_ms"]) is int and 1 <= t["timeout_ms"] <= 5000, "invalid deadline")
+    else:
+        raise ValueError("unsupported transport")
+    return f
+
 def load(path):
-    def unique(pairs):
-        obj = {}
-        for k, v in pairs:
-            require(k not in obj, "duplicate JSON key")
-            obj[k] = v
-        return obj
-    with Path(path).open(encoding="utf-8") as stream:
-        obj = json.load(stream, object_pairs_hook=unique)
+    obj = read_json(path)
     exact(obj, ("version", "provider", "functions"))
     require(type(obj["version"]) is int and obj["version"] == 1, "unsupported version")
     provider = obj["provider"]
     require(type(provider) is str and provider in RANGES, "unknown provider")
     functions = obj["functions"]
     require(type(functions) is list and 1 <= len(functions) <= 100, "invalid function list")
-    low, high = RANGES[provider]
     labels, names = set(), set()
     for f in functions:
-        exact(f, ("name", "label", "argument", "result", "permission", "transport"))
-        name, label = f["name"], f["label"]
-        require(type(name) is str and NAME.fullmatch(name) and name not in names, "invalid/duplicate name")
-        require(type(label) is int and low <= label <= high and label not in labels, "invalid/duplicate label")
-        labels.add(label)
-        names.add(name)
-        arg = f["argument"]
-        exact(arg, ("register", "min", "max"))
-        reg = arg["register"]
-        require(type(reg) is str and REGISTER.fullmatch(reg), "invalid input register")
-        maxval = 65535 if reg[0] == "." else 4294967295
-        require(uint(arg["min"], maxval) and uint(arg["max"], maxval)
-                and arg["min"] <= arg["max"], "invalid argument bounds")
-        result = f["result"]
-        require(type(result) is str and REGISTER.fullmatch(result)
-                and result[0] == reg[0] and result != reg, "invalid result register")
-        require(f["permission"] == "read", "only read mock calls enabled in v1 spike")
-        exact(f["transport"], ("type", "operation"))
-        require(f["transport"] == {"type": "mock", "operation": "identity"}, "unsupported transport")
+        validate_function(f, provider)
+        require(f["name"] not in names and f["label"] not in labels, "duplicate name/label")
+        names.add(f["name"])
+        labels.add(f["label"])
     return obj
 
-def registry(paths):
-    providers, labels = set(), set()
-    functions = []
+def registry(paths, reserved=()):
+    providers, labels, functions = set(), set(reserved), []
     for path in paths:
         manifest = load(path)
         name = manifest["provider"]
         require(name not in providers, "duplicate provider")
         providers.add(name)
         for f in manifest["functions"]:
-            require(f["label"] not in labels, "duplicate label")
+            require(f["label"] not in labels, "duplicate/reserved label")
             labels.add(f["label"])
-            functions.append(f)
+            functions.append(dict(f, provider=name))
     return sorted(functions, key=lambda f: f["label"])
 
-def generate(functions):
-    lines = ["/* Generated by intercaller; do not edit. */", "#include <ick_ec.h>", ""]
+def policy(path):
+    obj = read_json(path)
+    exact(obj, ("version", "grants"))
+    require(type(obj["version"]) is int and obj["version"] == 1, "unsupported policy")
+    grants = obj["grants"]
+    require(type(grants) is dict and len(grants) <= 300, "invalid grants")
+    for key, grant in grants.items():
+        require(re.fullmatch(r"[1-9][0-9]{0,4}", key) and int(key) <= 65535, "invalid grant label")
+        exact(grant, ("sha256", "permission"))
+        require(type(grant["sha256"]) is str and re.fullmatch(r"[0-9a-f]{64}", grant["sha256"])
+                and grant["permission"] in ("read", "execute"), "invalid grant")
+    return grants
+
+def grant_for(f):
+    return {"sha256": fingerprint(f), "permission": f["permission"]}
+
+def bounded_cli(t, value, maximum):
+    argv = [str(value) if a == "{value}" else a for a in t["argv"]]
+    deadline = time.monotonic() + t["timeout_ms"] / 1000
+    try:
+        proc = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE, start_new_session=True,
+                                env={"PATH": "/usr/bin:/bin", "LANG": "C", "LC_ALL": "C"},
+                                cwd="/", close_fds=True)
+    except OSError:
+        return UNAVAILABLE, 0, 0
+    output = bytearray()
+    total = 0
+    try:
+        with selectors.DefaultSelector() as sel:
+            sel.register(proc.stdout, selectors.EVENT_READ, True)
+            sel.register(proc.stderr, selectors.EVENT_READ, False)
+            while sel.get_map():
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    return TIMEOUT, 0, 0
+                events = sel.select(remaining)
+                for key, _ in events:
+                    data = os.read(key.fd, min(4096, MAX_OUTPUT + 1 - total))
+                    if not data:
+                        sel.unregister(key.fileobj)
+                        continue
+                    total += len(data)
+                    if total > MAX_OUTPUT:
+                        return FAILED, 0, 1
+                    if key.data:
+                        output.extend(data)
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return TIMEOUT, 0, 0
+        try:
+            code = proc.wait(timeout=remaining)
+        except subprocess.TimeoutExpired:
+            return TIMEOUT, 0, 0
+        if code:
+            return FAILED, 0, 2
+        if not re.fullmatch(rb"(?:0|[1-9][0-9]{0,9})\n?", output):
+            return FAILED, 0, 3
+        result = int(output)
+        if result > maximum:
+            return FAILED, 0, 3
+        return OK, result, 0
+    finally:
+        # Also remove descendants retaining pipes or running after parent exit.
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        proc.stdout.close()
+        proc.stderr.close()
+        proc.wait()
+
+def dispatch(f, value, grants):
+    try:
+        provider = f["provider"]
+        validate_function({k: v for k, v in f.items() if k != "provider"}, provider)
+    except (KeyError, ValueError, TypeError):
+        return INVALID, 0, 0
+    if grants.get(str(f["label"])) != grant_for(f):
+        return DENIED, 0, 0
+    arg = f["argument"]
+    if type(value) is not int or not arg["min"] <= value <= arg["max"]:
+        return INVALID, 0, 0
+    t = f["transport"]
+    if t["type"] == "mock":
+        return OK, value, 0
+    return bounded_cli(t, value, 65535 if f["result"][0] == "." else 4294967295)
+
+def c_string(s):
+    require(s.isascii() and all(32 <= ord(c) <= 126 for c in s), "non-ASCII/control native path")
+    return json.dumps(s)
+
+def generate(functions, policy_path=None, runtime=None, python=None):
+    policy_path = str(Path(policy_path or "policy.json").resolve())
+    runtime = str(Path(runtime or __file__).resolve())
+    python = str(Path(python or sys.executable).resolve())
+    header = Path(__file__).with_name("native_bridge.h").read_text()
+    lines = ["/* Generated by intercaller; do not edit. */", header, "#include <ick_ec.h>", ""]
     for f in functions:
         arg = f["argument"]
         kind = "onespot" if arg["register"][0] == "." else "twospot"
         label = f["label"]
-        r = int(arg["register"][1:])
-        out = int(f["result"][1:])
-        lo, hi = arg["min"], arg["max"]
+        r, out = int(arg["register"][1:]), int(f["result"][1:])
+        maximum = 65535 if kind == "onespot" else 4294967295
+        args = ", ".join(c_string(s) for s in (python, runtime, policy_path, canonical(f)))
         lines += [
-            f"ICK_EC_FUNC_START(intercaller_{label})",
-            "{",
-            f"    ick_linelabel({label});",
-            "    {",
+            f"ICK_EC_FUNC_START(intercaller_{label})", "{",
+            f"    ick_linelabel({label});", "    {",
             f"        uint32_t value = ick_get{kind}({r});",
-            f"        if (value < {lo}u || value > {hi}u) {{",
-            f"            ick_set{kind}({out}, 0);",
-            "            ick_setonespot(9, 1);",
-            "        } else {",
-            f"            ick_set{kind}({out}, value);",
-            "            ick_setonespot(9, 0);",
-            "        }",
-            "        ick_setonespot(10, 0);",
-            "    }",
-            "    ick_resume(1);",
-            "}",
-            "ICK_EC_FUNC_END",
-            "",
+            "        uint32_t result = 0, status = 3, detail = 0;",
+            f"        ic_call({args}, value, &status, &result, &detail);",
+            f"        if (result > {maximum}u) {{ status = 5; result = 0; detail = 3; }}",
+            f"        ick_set{kind}({out}, status == 0 ? result : 0);",
+            "        ick_setonespot(9, status);",
+            "        ick_setonespot(10, detail);",
+            "    }", "    ick_resume(1);", "}", "ICK_EC_FUNC_END", "",
         ]
     return "\n".join(lines)
 
 def main():
+    if len(sys.argv) == 5 and sys.argv[1] == "_invoke":
+        try:
+            f = parse(sys.argv[3])
+            grants = policy(sys.argv[2])
+            result = dispatch(f, int(sys.argv[4]), grants)
+        except (OSError, ValueError, TypeError):
+            result = DENIED, 0, 0
+        print(*result)
+        return
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=["validate", "generate"])
+    parser.add_argument("command", choices=["validate", "generate", "fingerprints"])
     parser.add_argument("manifests", nargs="+")
     parser.add_argument("-o", "--output", type=Path)
+    parser.add_argument("--policy", type=Path)
+    parser.add_argument("--reserved-label", type=int, action="append", default=[])
     args = parser.parse_args()
     try:
-        functions = registry(args.manifests)
+        functions = registry(args.manifests, args.reserved_label)
         if args.command == "generate":
-            require(args.output is not None, "--output required")
-            args.output.write_text(generate(functions), encoding="utf-8")
+            require(args.output is not None and args.policy is not None, "--output and --policy required")
+            policy(args.policy)
+            args.output.write_text(generate(functions, args.policy), encoding="utf-8")
+        elif args.command == "fingerprints":
+            print(json.dumps({str(f["label"]): grant_for(f) for f in functions}, indent=2))
         else:
             print(f"Validated {len(functions)} functions")
     except (OSError, ValueError) as error:

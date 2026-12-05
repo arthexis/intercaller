@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Intercaller grant policy v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "grants"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "grants": {
+      "type": "object",
+      "maxProperties": 300,
+      "propertyNames": {
+        "pattern": "^[1-9][0-9]{0,4}$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "sha256",
+          "permission"
+        ],
+        "properties": {
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "permission": {
+            "enum": [
+              "read",
+              "execute"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

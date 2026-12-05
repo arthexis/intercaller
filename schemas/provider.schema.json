@@ -1,0 +1,272 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Intercaller scalar provider v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "provider",
+    "functions"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "provider": {
+      "enum": [
+        "lcd-sound",
+        "agentops",
+        "demo"
+      ]
+    },
+    "functions": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "label",
+          "argument",
+          "result",
+          "permission",
+          "transport"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]{0,47}$"
+          },
+          "label": {
+            "type": "integer",
+            "minimum": 5000,
+            "maximum": 5899
+          },
+          "argument": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "register",
+              "min",
+              "max"
+            ],
+            "properties": {
+              "register": {
+                "type": "string",
+                "pattern": "^[.:][1-8]$"
+              },
+              "min": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              "max": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967295
+              }
+            }
+          },
+          "result": {
+            "type": "string",
+            "pattern": "^[.:][1-8]$"
+          },
+          "permission": {
+            "enum": [
+              "read",
+              "execute"
+            ]
+          },
+          "transport": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "type",
+                  "operation"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "mock"
+                  },
+                  "operation": {
+                    "const": "identity"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "type",
+                  "argv",
+                  "timeout_ms"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "cli"
+                  },
+                  "argv": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 16,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 512,
+                      "pattern": "^[ -~]+$"
+                    },
+                    "prefixItems": [
+                      {
+                        "type": "string",
+                        "pattern": "^/[^{}]*$"
+                      }
+                    ]
+                  },
+                  "timeout_ms": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5000
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "transport": {
+                  "properties": {
+                    "type": {
+                      "const": "mock"
+                    }
+                  }
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "permission": {
+                  "const": "read"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "argument": {
+                  "properties": {
+                    "register": {
+                      "pattern": "^\\."
+                    }
+                  }
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "argument": {
+                  "properties": {
+                    "min": {
+                      "maximum": 65535
+                    },
+                    "max": {
+                      "maximum": 65535
+                    }
+                  }
+                },
+                "result": {
+                  "pattern": "^\\."
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "result": {
+                  "pattern": "^:"
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "provider": {
+            "const": "lcd-sound"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "functions": {
+            "items": {
+              "properties": {
+                "label": {
+                  "minimum": 5000,
+                  "maximum": 5099
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "provider": {
+            "const": "agentops"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "functions": {
+            "items": {
+              "properties": {
+                "label": {
+                  "minimum": 5100,
+                  "maximum": 5199
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "provider": {
+            "const": "demo"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "functions": {
+            "items": {
+              "properties": {
+                "label": {
+                  "minimum": 5800,
+                  "maximum": 5899
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}
