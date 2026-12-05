@@ -321,6 +321,87 @@
                     "maximum": 5000
                   }
                 }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "type",
+                  "executable",
+                  "timeout_ms",
+                  "operation",
+                  "projection"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "agentops"
+                  },
+                  "executable": {
+                    "type": "string",
+                    "maxLength": 512,
+                    "pattern": "^/[A-Za-z0-9_./-]*/agent$"
+                  },
+                  "timeout_ms": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5000
+                  },
+                  "operation": {
+                    "const": "admission"
+                  },
+                  "projection": {
+                    "enum": [
+                      "available",
+                      "active_count",
+                      "capacity",
+                      "nominal_free"
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "type",
+                  "executable",
+                  "timeout_ms",
+                  "operation",
+                  "tasks"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "agentops"
+                  },
+                  "executable": {
+                    "type": "string",
+                    "maxLength": 512,
+                    "pattern": "^/[A-Za-z0-9_./-]*/agent$"
+                  },
+                  "timeout_ms": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5000
+                  },
+                  "operation": {
+                    "enum": [
+                      "task_status",
+                      "task_wait"
+                    ]
+                  },
+                  "tasks": {
+                    "type": "object",
+                    "minProperties": 1,
+                    "maxProperties": 32,
+                    "propertyNames": {
+                      "pattern": "^[1-9][0-9]{0,9}$"
+                    },
+                    "additionalProperties": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{32}$"
+                    }
+                  }
+                }
               }
             ]
           }
@@ -399,6 +480,56 @@
               "properties": {
                 "permission": {
                   "const": "execute"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "transport": {
+                  "properties": {
+                    "type": {
+                      "const": "agentops"
+                    }
+                  }
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "permission": {
+                  "const": "read"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "transport": {
+                  "properties": {
+                    "type": {
+                      "const": "agentops"
+                    },
+                    "operation": {
+                      "const": "admission"
+                    }
+                  }
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "argument": {
+                  "properties": {
+                    "min": {
+                      "const": 0
+                    },
+                    "max": {
+                      "const": 0
+                    }
+                  }
                 }
               }
             }
@@ -497,6 +628,36 @@
                     "properties": {
                       "type": {
                         "const": "lcd-sound"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "provider": {
+            "not": {
+              "const": "agentops"
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "functions": {
+            "items": {
+              "properties": {
+                "transport": {
+                  "not": {
+                    "properties": {
+                      "type": {
+                        "const": "agentops"
                       }
                     }
                   }

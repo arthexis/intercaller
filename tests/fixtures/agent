@@ -1,0 +1,30 @@
+#!/usr/bin/python3
+"""Hardware-free AgentOps envelope fixture. Never dispatches tasks."""
+import json
+import sys
+import time
+from pathlib import Path
+base=Path(__file__).parent
+args=sys.argv[1:]
+with (base/"agent-calls.jsonl").open("a") as stream:
+    stream.write(json.dumps(args)+"\n")
+mode=(base/"agent-mode").read_text().strip() if (base/"agent-mode").exists() else "ok"
+if mode=="timeout":
+    time.sleep(10)
+if args==["status","--json"]:
+    command="status"
+    data={"admission":{"state":"running","available":True,"active_count":1,"capacity":3}}
+    if mode=="unknown":
+        data["admission"]["available"]=None
+    if mode=="unavailable":
+        data["admission"]["available"]=False
+    code=0
+elif len(args)==4 and args[0]=="task" and args[1] in ("status","wait") and args[3]=="--json":
+    command="task "+args[1]
+    state=mode if mode in ("queued","failed","cancelled","succeeded") else "succeeded"
+    data={"task_id":args[2] if mode!="wrong-id" else "f"*32,"state":state}
+    code=int(state in ("failed","cancelled"))
+else:
+    raise SystemExit(64)
+print(json.dumps({"schema_version":1,"command":command,"status":"error" if code else "ok","data":data,"error":None}))
+raise SystemExit(code)

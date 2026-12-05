@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "provider": "agentops",
+  "functions": [
+    {
+      "name": "available",
+      "label": 15100,
+      "argument": {
+        "register": ".1",
+        "min": 0,
+        "max": 0
+      },
+      "result": ".8",
+      "permission": "read",
+      "transport": {
+        "type": "agentops",
+        "executable": "/home/example/.local/bin/agent",
+        "operation": "admission",
+        "projection": "available",
+        "timeout_ms": 5000
+      }
+    },
+    {
+      "name": "active_count",
+      "label": 15101,
+      "argument": {
+        "register": ".1",
+        "min": 0,
+        "max": 0
+      },
+      "result": ".8",
+      "permission": "read",
+      "transport": {
+        "type": "agentops",
+        "executable": "/home/example/.local/bin/agent",
+        "operation": "admission",
+        "projection": "active_count",
+        "timeout_ms": 5000
+      }
+    },
+    {
+      "name": "capacity",
+      "label": 15102,
+      "argument": {
+        "register": ".1",
+        "min": 0,
+        "max": 0
+      },
+      "result": ".8",
+      "permission": "read",
+      "transport": {
+        "type": "agentops",
+        "executable": "/home/example/.local/bin/agent",
+        "operation": "admission",
+        "projection": "capacity",
+        "timeout_ms": 5000
+      }
+    },
+    {
+      "name": "nominal_free",
+      "label": 15103,
+      "argument": {
+        "register": ".1",
+        "min": 0,
+        "max": 0
+      },
+      "result": ".8",
+      "permission": "read",
+      "transport": {
+        "type": "agentops",
+        "executable": "/home/example/.local/bin/agent",
+        "operation": "admission",
+        "projection": "nominal_free",
+        "timeout_ms": 5000
+      }
+    }
+  ]
+}

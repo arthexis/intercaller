@@ -87,6 +87,8 @@ def validate_function(f, provider):
         require(type(t["timeout_ms"]) is int and 1 <= t["timeout_ms"] <= 5000, "invalid deadline")
     elif t.get("type") == "lcd-sound":
         validate_lcd(f, provider)
+    elif t.get("type") == "agentops":
+        validate_agentops(f, provider)
     else:
         raise ValueError("unsupported transport")
     return f
@@ -159,6 +161,88 @@ def dispatch_lcd(t, value):
     return bounded_process(argv, t["timeout_ms"], env=env,
                            mode="broker" if t["operation"] == "publish" else "exit")
 
+ADMISSION_PROJECTIONS = ("available", "active_count", "capacity", "nominal_free")
+TASK_STATES = {"queued":1, "waiting_resources":1, "retry_backoff":1,
+               "downloading":1, "verifying":1, "extracting":1, "publishing":1,
+               "succeeded":2, "failed":3, "cancelled":4}
+
+def validate_agentops(f, provider):
+    t = f["transport"]
+    require(provider == "agentops" and f["permission"] == "read", "AgentOps read grant required")
+    require(t.get("operation") in ("admission", "task_status", "task_wait"), "invalid operation")
+    if t["operation"] == "admission":
+        exact(t, ("type", "executable", "operation", "projection", "timeout_ms"))
+        require(t["projection"] in ADMISSION_PROJECTIONS, "invalid projection")
+        require(f["argument"]["min"] == f["argument"]["max"] == 0, "admission argument must be zero")
+    else:
+        exact(t, ("type", "executable", "operation", "tasks", "timeout_ms"))
+        tasks = t["tasks"]
+        require(type(tasks) is dict and 1 <= len(tasks) <= 32, "invalid task aliases")
+        for key, task_id in tasks.items():
+            require(re.fullmatch(r"[1-9][0-9]{0,9}", key)
+                    and f["argument"]["min"] <= int(key) <= f["argument"]["max"]
+                    and type(task_id) is str and re.fullmatch(r"[0-9a-f]{32}", task_id),
+                    "invalid task identity")
+    exe = t["executable"]
+    require(type(exe) is str and len(exe) <= 512
+            and re.fullmatch(r"/[A-Za-z0-9_./-]+", exe)
+            and Path(exe).name == "agent", "expected absolute AgentOps executable")
+    require(type(t["timeout_ms"]) is int and 1 <= t["timeout_ms"] <= 5000, "invalid deadline")
+
+def agentops_result(raw, code, command, projection=None, task_id=None, maximum=65535):
+    try:
+        envelope = parse(raw)
+        require(type(envelope) is dict and type(envelope.get("schema_version")) is int
+                and envelope["schema_version"] == 1 and envelope.get("command") == command,
+                "wrong AgentOps envelope")
+        data = envelope.get("data")
+        require(type(data) is dict, "missing data")
+        if command == "status":
+            require(code == 0 and envelope.get("status") == "ok" and envelope.get("error") is None,
+                    "status failure")
+            adm = data.get("admission")
+            require(type(adm) is dict, "missing admission")
+            count, capacity, available = (adm.get(k) for k in ("active_count", "capacity", "available"))
+            require(uint(count, 4294967295) and uint(capacity, 4294967295)
+                    and type(available) is bool and (not available or count < capacity), "invalid admission")
+            result = {"active_count":count, "capacity":capacity, "available":int(available),
+                      "nominal_free":max(0,capacity-count)}[projection]
+        else:
+            require(data.get("task_id") == task_id, "wrong task identity")
+            state = data.get("state")
+            require(type(state) is str and state in TASK_STATES, "unknown task state")
+            result = TASK_STATES[state]
+            require((code == 0 and envelope.get("status") == "ok" and result in (1,2))
+                    or (code == 1 and envelope.get("status") == "error" and result in (3,4)),
+                    "receipt/exit mismatch")
+            require(envelope.get("error") is None, "command error")
+            require(command != "task wait" or result != 1, "wait did not finish")
+        require(uint(result, maximum), "result out of range")
+        return OK, result, 0
+    except (ValueError, TypeError, KeyError, UnicodeError, RecursionError):
+        return FAILED, 0, 3
+
+def dispatch_agentops(t, value, maximum):
+    exe, op = t["executable"], t["operation"]
+    projection, task_id = None, None
+    if op == "admission":
+        command = "status"
+        projection = t["projection"]
+        argv = [exe, "status", "--json"]
+    else:
+        task_id = t["tasks"].get(str(value))
+        if task_id is None:
+            return INVALID, 0, 0
+        action = "status" if op == "task_status" else "wait"
+        command = "task " + action
+        argv = [exe, "task", action, task_id, "--json"]
+    try:
+        env = lcd_environment(exe)
+    except (KeyError, OSError):
+        return UNAVAILABLE, 0, 0
+    return bounded_process(argv, t["timeout_ms"], env=env,
+        decoder=lambda raw, code: agentops_result(raw, code, command, projection, task_id, maximum))
+
 def load(path):
     obj = read_json(path)
     exact(obj, ("version", "provider", "functions"))
@@ -208,7 +292,7 @@ def bounded_cli(t, value, maximum):
     argv = [str(value) if a == "{value}" else a for a in t["argv"]]
     return bounded_process(argv, t["timeout_ms"], maximum=maximum)
 
-def bounded_process(argv, timeout_ms, maximum=65535, env=None, mode="scalar"):
+def bounded_process(argv, timeout_ms, maximum=65535, env=None, mode="scalar", decoder=None):
     deadline = time.monotonic() + timeout_ms / 1000
     try:
         proc = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
@@ -245,6 +329,8 @@ def bounded_process(argv, timeout_ms, maximum=65535, env=None, mode="scalar"):
             code = proc.wait(timeout=remaining)
         except subprocess.TimeoutExpired:
             return TIMEOUT, 0, 0
+        if decoder is not None:
+            return decoder(bytes(output), code)
         if code:
             return FAILED, 0, 2
         if mode == "exit":
@@ -290,6 +376,8 @@ def dispatch(f, value, grants):
         return OK, value, 0
     if t["type"] == "lcd-sound":
         return dispatch_lcd(t, value)
+    if t["type"] == "agentops":
+        return dispatch_agentops(t, value, 65535 if f["result"][0] == "." else 4294967295)
     return bounded_cli(t, value, 65535 if f["result"][0] == "." else 4294967295)
 
 def c_string(s):

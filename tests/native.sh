@@ -99,3 +99,55 @@ EOF
     printf '4294967295\n0\n0\n' > wide.expected
     diff -u wide.expected "wide-$label.out"
 done
+
+# Real native calls against a fake AgentOps executable. Never use the real CLI.
+cp "$root/tests/fixtures/agent" "$tmp/agent"
+chmod 700 "$tmp/agent"
+python3 - "$root" <<'PY'
+import json,sys
+from pathlib import Path
+sys.path.insert(0,sys.argv[1])
+import intercaller as ic
+root=Path(sys.argv[1])
+a=json.loads((root/"providers/agentops.json").read_text())
+a["functions"]+=json.loads((root/"examples/agentops-task-presets.json").read_text())["functions"]
+for f in a["functions"]:
+    f["transport"]["executable"]=str(Path("agent").resolve())
+    f["transport"]["timeout_ms"]=1000
+Path("agentops.json").write_text(json.dumps(a))
+grants={str(f["label"]):ic.grant_for(f) for f in ic.registry(["agentops.json"])}
+Path("agentops-policy.json").write_text(json.dumps({"version":1,"grants":grants}))
+PY
+python3 "$root/intercaller.py" generate agentops.json --policy agentops-policy.json -o agentops-bindings.c
+for label in 15100 15101 15102 15103 15104 15105; do
+    case "$label" in 15100|15101|15102|15103) arg=0;; *) arg=1;; esac
+    sed -e 's/(15800)/('"$label"')/' -e 's/#42/#'"$arg"'/' identity.i > "agent-$label.i"
+    ick -b -e "agent-$label.i" agentops-bindings.c
+    "./agent-$label" +wimpmode > "agent-$label.out"
+    case "$label" in 15100|15101) result=1;; 15102) result=3;; *) result=2;; esac
+    printf '%s\n0\n0\n' "$result" > agent.expected
+    diff -u agent.expected "agent-$label.out"
+done
+printf 'failed\n' > agent-mode
+./agent-15104 +wimpmode > agent-failed.out
+printf '3\n0\n0\n' > agent.expected
+diff -u agent.expected agent-failed.out
+printf 'cancelled\n' > agent-mode
+./agent-15105 +wimpmode > agent-cancelled.out
+printf '4\n0\n0\n' > agent.expected
+diff -u agent.expected agent-cancelled.out
+printf 'timeout\n' > agent-mode
+./agent-15105 +wimpmode > agent-timeout.out
+printf '0\n4\n0\n' > agent.expected
+diff -u agent.expected agent-timeout.out
+cp deny.json agentops-policy.json
+./agent-15104 +wimpmode > agent-denied.out
+diff -u denied.expected agent-denied.out
+python3 - <<'PY'
+import json
+from pathlib import Path
+calls=[json.loads(x) for x in Path("agent-calls.jsonl").read_text().splitlines()]
+assert len(calls)==9,calls
+assert calls[:4]==[["status","--json"]]*4,calls
+assert all(c[:2] in (["task","status"],["task","wait"]) and c[2:]==["0"*32,"--json"] for c in calls[4:]),calls
+PY

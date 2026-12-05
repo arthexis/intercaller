@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "provider": "agentops",
+  "functions": [
+    {
+      "name": "task_status",
+      "label": 15104,
+      "argument": {
+        "register": ".1",
+        "min": 1,
+        "max": 1
+      },
+      "result": ".8",
+      "permission": "read",
+      "transport": {
+        "type": "agentops",
+        "executable": "/home/example/.local/bin/agent",
+        "operation": "task_status",
+        "tasks": {
+          "1": "00000000000000000000000000000000"
+        },
+        "timeout_ms": 5000
+      }
+    },
+    {
+      "name": "task_wait",
+      "label": 15105,
+      "argument": {
+        "register": ".1",
+        "min": 1,
+        "max": 1
+      },
+      "result": ".8",
+      "permission": "read",
+      "transport": {
+        "type": "agentops",
+        "executable": "/home/example/.local/bin/agent",
+        "operation": "task_wait",
+        "tasks": {
+          "1": "00000000000000000000000000000000"
+        },
+        "timeout_ms": 5000
+      }
+    }
+  ]
+}
