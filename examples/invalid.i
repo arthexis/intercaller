@@ -1,0 +1,7 @@
+DO .1 <- #101
+DO .8 <- #99
+PLEASE DO .9 <- #99
+DO .10 <- #99
+DO (5800) NEXT
+PLEASE READ OUT .8 + .9 + .10
+DO GIVE UP
