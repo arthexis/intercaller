@@ -46,29 +46,26 @@ class ResolverTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "descriptor"):
                 a.synthetic_registry(manifest, DEMO/"identity-lock.json", DEMO/"identity-policy.json")
 
-    def test_probe_metadata(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp)/"probe.c"
-            path.write_text("""#define ICK_EC 1
-void ick_main(void);
-ick_ec_var ick_ec_vars[]={ {ick_ONESPOT,1,0}, {ICK_EC_VARS_END,0,0}};
-/*
-ick_dogoto(4801U,ick_lineno,1);
-ick_labeledblock(4800U,{
-*/
-char *comment = "ick_dogoto(4802U,ick_lineno,1);";
-ick_dogoto(4800U,ick_lineno,1);
-ick_labeledblock(4803U,{
-""")
-            self.assertEqual(a.inspect_probe(path), ({4803}, {4800}, set(), {1}))
-            path.write_text("unrecognized")
-            with self.assertRaisesRegex(ValueError, "format"):
-                a.inspect_probe(path)
-        for text in ["(4800) */", "(4800) *\r/", "(4800) ??/", "(4800) \\" ]:
+    def test_native_metadata(self):
+        obj = {"version":1,"definitions":[4803],"next":[4800],
+               "other_targets":[],"onespots":[1],"twospots":[]}
+        self.assertEqual(a.parse_metadata(json.dumps(obj)), ({4803},{4800},set(),{1}))
+        for key, value in (("version",2),("version",True),("next",[4800,4800]),
+                           ("next",[4801,4800]),("next",[True]),("next",[65536]),
+                           ("definitions","4803"),("twospots",[-1])):
             with self.assertRaises(ValueError):
-                a.validate_probe_source(text)
+                a.parse_metadata(json.dumps(dict(obj, **{key:value})))
+        with self.assertRaises(ValueError):
+            a.parse_metadata('{"version":1,"version":1}')
         self.assertFalse(a.needs_probe("DO .1 <- #4800"))
         self.assertTrue(a.needs_probe("(4 8 0 0)"))
+
+    def test_specialized_identity(self):
+        text = a.native_identity_source(self.functions, self.grants)
+        self.assertIn("ick_linelabel(4800)",text)
+        self.assertNotIn("ic_call",text)
+        with self.assertRaises(ValueError):
+            a.native_identity_source(self.functions,{})
 
 if __name__ == "__main__":
     unittest.main()

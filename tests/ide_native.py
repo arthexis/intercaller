@@ -33,6 +33,17 @@ def main():
         assert result["status"] == "compiled" and result["run"] is None, result
         print("synthetic identity run and compile-only passed")
         assert result["bindings"] == [4800]
+        if runner.mounts:
+            assert result["binding_cache_hit"], result
+        import intercaller as ic
+        f=ide.autoload.IDENTITY
+        for value in (0,1,100,101,65535):
+            actual=job(ide.DEMO_SOURCE.replace("#42", "#"+str(value)),profile="synthetic")
+            status, output, detail=ic.dispatch(f,value,{"4800":ic.grant_for(f)})
+            assert actual["status"]=="completed" and actual["run"]["stdout"]==f"{output}\n{status}\n{detail}\n",actual
+            if runner.mounts:
+                assert actual["binding_cache_hit"],actual
+
         assert job(ide.DEMO_SOURCE, profile="plain")["status"] == "compile_failed"
         local = ("DO .1 <- #1\nPLEASE DO (4800) NEXT\nDO READ OUT .1\nDO GIVE UP\n"
                  "(4800) PLEASE DO .1 <- #42\nDO RESUME #1\n")

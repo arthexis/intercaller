@@ -42,18 +42,24 @@ class InputTests(unittest.TestCase):
 
     def test_fixed_synthetic_grant(self):
         import intercaller as ic
+        selection=[ide.autoload.IDENTITY]
+        grants={"4800":ic.grant_for(selection[0])}
+        cache=ide.SyntheticCache("/toolchain/include")
         with tempfile.TemporaryDirectory() as tmp:
-            work = Path(tmp)
-            with patch.object(ide, "bounded", return_value={"status": "finished", "exit_code": 0}) as invoke:
-                ide.prepare_synthetic(work, threading.Event(), ["sandbox"], [ide.autoload.IDENTITY], {"4800": ic.grant_for(ide.autoload.IDENTITY)})
-            functions = ic.registry([work/"identity.json"])
-            self.assertEqual(len(functions), 1)
-            self.assertEqual(functions[0]["transport"], {"type":"mock","operation":"identity"})
-            self.assertEqual(ic.policy(work/"policy.json"), {str(functions[0]["label"]):ic.grant_for(functions[0])})
-            self.assertEqual(invoke.call_args.args[0], ["sandbox", "/usr/bin/python3", "-I", "-B",
-                "/work/intercaller.py", "generate", "/work/identity.json", "--policy",
-                "/work/policy.json", "-o", "/work/bindings.c"])
-
+            work=Path(tmp)
+            def preprocess(*args):
+                (work/"bindings.cio").write_bytes(b"raw immutable preprocessor output")
+                return {"status":"finished","exit_code":0}
+            with patch.object(ide,"bounded",side_effect=preprocess) as invoke:
+                self.assertEqual(cache.prepare(work,threading.Event(),["sandbox"],selection,grants),
+                                 (None,"bindings.cio",False))
+                (work/"bindings.cio").write_bytes(b"mutated by linker")
+                self.assertEqual(cache.prepare(work,threading.Event(),["sandbox"],selection,grants),
+                                 (None,"bindings.cio",True))
+                self.assertEqual((work/"bindings.cio").read_bytes(),b"raw immutable preprocessor output")
+                self.assertEqual(invoke.call_count,1)
+                with self.assertRaises(ValueError):
+                    cache.prepare(work,threading.Event(),["sandbox"],selection,{})
     def test_invalid_compiler(self):
         with self.assertRaises((ValueError, OSError)):
             ide.Runner("/bin/sh")
