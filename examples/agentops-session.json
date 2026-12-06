@@ -1,0 +1,118 @@
+{
+  "version": 1,
+  "provider": "agentops",
+  "functions": [
+    {
+      "name": "session_submit",
+      "label": 15110,
+      "argument": {
+        "register": ":1",
+        "min": 1,
+        "max": 1
+      },
+      "result": ":8",
+      "permission": "execute",
+      "transport": {
+        "type": "agentops-session",
+        "executable": "/home/example/.local/bin/agent",
+        "operation": "submit",
+        "timeout_ms": 5000,
+        "presets": {
+          "1": {
+            "source": "/REVIEW_REQUIRED/archive.zip",
+            "target": "/REVIEW_REQUIRED/output",
+            "sha256": null
+          }
+        }
+      }
+    },
+    {
+      "name": "session_adopt",
+      "label": 15111,
+      "argument": {
+        "register": ":1",
+        "min": 1,
+        "max": 1
+      },
+      "result": ":8",
+      "permission": "read",
+      "transport": {
+        "type": "agentops-session",
+        "executable": "/home/example/.local/bin/agent",
+        "operation": "adopt",
+        "timeout_ms": 5000,
+        "presets": {
+          "1": "00000000000000000000000000000000"
+        }
+      }
+    },
+    {
+      "name": "session_status",
+      "label": 15112,
+      "argument": {
+        "register": ":1",
+        "min": 1,
+        "max": 4294967295
+      },
+      "result": ":8",
+      "permission": "read",
+      "transport": {
+        "type": "agentops-session",
+        "executable": "/home/example/.local/bin/agent",
+        "operation": "status",
+        "timeout_ms": 5000
+      }
+    },
+    {
+      "name": "session_wait",
+      "label": 15113,
+      "argument": {
+        "register": ":1",
+        "min": 1,
+        "max": 4294967295
+      },
+      "result": ":8",
+      "permission": "read",
+      "transport": {
+        "type": "agentops-session",
+        "executable": "/home/example/.local/bin/agent",
+        "operation": "wait",
+        "timeout_ms": 5000
+      }
+    },
+    {
+      "name": "session_cancel",
+      "label": 15114,
+      "argument": {
+        "register": ":1",
+        "min": 1,
+        "max": 4294967295
+      },
+      "result": ":8",
+      "permission": "execute",
+      "transport": {
+        "type": "agentops-session",
+        "executable": "/home/example/.local/bin/agent",
+        "operation": "cancel",
+        "timeout_ms": 5000
+      }
+    },
+    {
+      "name": "session_release",
+      "label": 15115,
+      "argument": {
+        "register": ":1",
+        "min": 1,
+        "max": 4294967295
+      },
+      "result": ":8",
+      "permission": "read",
+      "transport": {
+        "type": "agentops-session",
+        "executable": "/home/example/.local/bin/agent",
+        "operation": "release",
+        "timeout_ms": 5000
+      }
+    }
+  ]
+}

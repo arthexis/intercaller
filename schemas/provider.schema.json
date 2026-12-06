@@ -402,6 +402,149 @@
                     }
                   }
                 }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "type",
+                  "executable",
+                  "timeout_ms",
+                  "operation",
+                  "presets"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "agentops-session"
+                  },
+                  "executable": {
+                    "type": "string",
+                    "maxLength": 512,
+                    "pattern": "^/[A-Za-z0-9_./-]*/agent$"
+                  },
+                  "timeout_ms": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5000
+                  },
+                  "operation": {
+                    "const": "submit"
+                  },
+                  "presets": {
+                    "type": "object",
+                    "minProperties": 1,
+                    "maxProperties": 32,
+                    "propertyNames": {
+                      "pattern": "^[1-9][0-9]{0,9}$"
+                    },
+                    "additionalProperties": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "source",
+                        "target",
+                        "sha256"
+                      ],
+                      "properties": {
+                        "source": {
+                          "type": "string",
+                          "maxLength": 512,
+                          "pattern": "^/[ -~]*$"
+                        },
+                        "target": {
+                          "type": "string",
+                          "maxLength": 512,
+                          "pattern": "^/[ -~]*$"
+                        },
+                        "sha256": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string",
+                              "pattern": "^[0-9a-f]{64}$"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "type",
+                  "executable",
+                  "timeout_ms",
+                  "operation",
+                  "presets"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "agentops-session"
+                  },
+                  "executable": {
+                    "type": "string",
+                    "maxLength": 512,
+                    "pattern": "^/[A-Za-z0-9_./-]*/agent$"
+                  },
+                  "timeout_ms": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5000
+                  },
+                  "operation": {
+                    "const": "adopt"
+                  },
+                  "presets": {
+                    "type": "object",
+                    "minProperties": 1,
+                    "maxProperties": 32,
+                    "propertyNames": {
+                      "pattern": "^[1-9][0-9]{0,9}$"
+                    },
+                    "additionalProperties": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{32}$"
+                    }
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "type",
+                  "executable",
+                  "timeout_ms",
+                  "operation"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "agentops-session"
+                  },
+                  "executable": {
+                    "type": "string",
+                    "maxLength": 512,
+                    "pattern": "^/[A-Za-z0-9_./-]*/agent$"
+                  },
+                  "timeout_ms": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5000
+                  },
+                  "operation": {
+                    "enum": [
+                      "status",
+                      "wait",
+                      "cancel",
+                      "release"
+                    ]
+                  }
+                }
               }
             ]
           }
@@ -533,6 +676,68 @@
                 }
               }
             }
+          },
+          {
+            "if": {
+              "properties": {
+                "transport": {
+                  "properties": {
+                    "type": {
+                      "const": "agentops-session"
+                    }
+                  }
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "argument": {
+                  "properties": {
+                    "register": {
+                      "const": ":1"
+                    },
+                    "min": {
+                      "minimum": 1
+                    }
+                  }
+                },
+                "result": {
+                  "const": ":8"
+                }
+              },
+              "allOf": [
+                {
+                  "if": {
+                    "properties": {
+                      "transport": {
+                        "properties": {
+                          "operation": {
+                            "enum": [
+                              "submit",
+                              "cancel"
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "then": {
+                    "properties": {
+                      "permission": {
+                        "const": "execute"
+                      }
+                    }
+                  },
+                  "else": {
+                    "properties": {
+                      "permission": {
+                        "const": "read"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
           }
         ]
       }
@@ -658,6 +863,36 @@
                     "properties": {
                       "type": {
                         "const": "agentops"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "provider": {
+            "not": {
+              "const": "agentops"
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "functions": {
+            "items": {
+              "properties": {
+                "transport": {
+                  "not": {
+                    "properties": {
+                      "type": {
+                        "const": "agentops-session"
                       }
                     }
                   }

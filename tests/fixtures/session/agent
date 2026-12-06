@@ -1,0 +1,44 @@
+#!/usr/bin/python3
+"""Session receipt fixture: no real work, no hardware, no network."""
+import json
+import sys
+import time
+from pathlib import Path
+base=Path(__file__).parent
+args=sys.argv[1:]
+with (base/"session-calls.jsonl").open("a") as stream:
+    stream.write(json.dumps(args)+"\n")
+mode=(base/"session-mode").read_text().strip() if (base/"session-mode").exists() else "ok"
+if args[:2]==["task","extract"]:
+    action="extract"
+    task_id=args[args.index("--task-id")+1]
+    data={"task_id":task_id,"operation":"extract","target":args[args.index("--target")+1],
+          "sha256":args[args.index("--sha256")+1] if "--sha256" in args else None,
+          "extract":True,"state":"queued"}
+    (base/("receipt-"+task_id)).write_text(json.dumps(data))
+    if mode=="ambiguous":
+        raise SystemExit(7)
+elif len(args)==4 and args[0]=="task" and args[1] in ("status","wait","cancel"):
+    action,task_id=args[1:3]
+    p=base/("receipt-"+task_id)
+    if p.exists():
+        data=json.loads(p.read_text())
+    elif task_id=="0"*32:
+        data={"task_id":task_id,"state":"queued"}
+    else:
+        raise SystemExit(7)
+    if action=="wait":
+        if mode=="timeout":
+            time.sleep(10)
+        data["state"]="cancelled" if (base/("cancel-"+task_id)).exists() else "succeeded"
+    if action=="cancel":
+        (base/("cancel-"+task_id)).touch()
+        # Intent only, not terminal.
+    if mode=="wrong-id":
+        data["task_id"]="f"*32
+else:
+    raise SystemExit(64)
+code=int(data["state"] in ("failed","cancelled"))
+print(json.dumps({"schema_version":1,"command":"task "+action,
+                  "status":"error" if code else "ok","data":data,"error":None}))
+raise SystemExit(code)

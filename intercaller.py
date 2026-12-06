@@ -89,6 +89,8 @@ def validate_function(f, provider):
         validate_lcd(f, provider)
     elif t.get("type") == "agentops":
         validate_agentops(f, provider)
+    elif t.get("type") == "agentops-session":
+        validate_session(f, provider)
     else:
         raise ValueError("unsupported transport")
     return f
@@ -243,6 +245,40 @@ def dispatch_agentops(t, value, maximum):
     return bounded_process(argv, t["timeout_ms"], env=env,
         decoder=lambda raw, code: agentops_result(raw, code, command, projection, task_id, maximum))
 
+def validate_session(f, provider):
+    t = f["transport"]
+    require(provider == "agentops" and f["argument"]["register"] == ":1"
+            and f["result"] == ":8", "session uses :1 and :8")
+    op = t.get("operation")
+    require(op in ("submit", "adopt", "status", "wait", "cancel", "release"), "invalid session operation")
+    require(f["permission"] == ("execute" if op in ("submit", "cancel") else "read"),
+            "invalid session permission")
+    base = ("type", "operation", "executable", "timeout_ms")
+    exact(t, base + (("presets",) if op in ("submit", "adopt") else ()))
+    exe = t["executable"]
+    require(type(exe) is str and len(exe) <= 512
+            and re.fullmatch(r"/[A-Za-z0-9_./-]+", exe)
+            and Path(exe).name == "agent", "expected managed AgentOps executable")
+    require(type(t["timeout_ms"]) is int and 1 <= t["timeout_ms"] <= 5000, "invalid deadline")
+    require(f["argument"]["min"] >= 1, "zero session input prohibited")
+    if op in ("submit", "adopt"):
+        presets = t["presets"]
+        require(type(presets) is dict and 1 <= len(presets) <= 32, "invalid presets")
+        for key, item in presets.items():
+            require(re.fullmatch(r"[1-9][0-9]{0,9}", key)
+                    and f["argument"]["min"] <= int(key) <= f["argument"]["max"], "invalid preset ID")
+            if op == "adopt":
+                require(type(item) is str and re.fullmatch(r"[0-9a-f]{32}", item), "invalid task ID")
+            else:
+                exact(item, ("source", "target", "sha256"))
+                for path in (item["source"], item["target"]):
+                    require(type(path) is str and len(path) <= 512 and path.startswith("/")
+                            and all(32 <= ord(c) <= 126 for c in path)
+                            and str(Path(path)) == path and ".." not in Path(path).parts, "invalid path")
+                require(item["source"] != item["target"], "source/target conflict")
+                require(item["sha256"] is None or (type(item["sha256"]) is str
+                        and re.fullmatch(r"[0-9a-f]{64}", item["sha256"])), "invalid archive digest")
+
 def load(path):
     obj = read_json(path)
     exact(obj, ("version", "provider", "functions"))
@@ -378,6 +414,8 @@ def dispatch(f, value, grants):
         return dispatch_lcd(t, value)
     if t["type"] == "agentops":
         return dispatch_agentops(t, value, 65535 if f["result"][0] == "." else 4294967295)
+    if t["type"] == "agentops-session":
+        return UNAVAILABLE, 0, 0  # session transport requires private launcher
     return bounded_cli(t, value, 65535 if f["result"][0] == "." else 4294967295)
 
 def c_string(s):
@@ -416,7 +454,15 @@ def main():
         try:
             f = parse(sys.argv[3])
             grants = policy(sys.argv[2])
-            result = dispatch(f, int(sys.argv[4]), grants)
+            if f.get("transport", {}).get("type") == "agentops-session":
+                if grants.get(str(f["label"])) != grant_for(f):
+                    result = DENIED, 0, 0
+                else:
+                    sys.path.insert(0, str(Path(__file__).resolve().parent))
+                    from session_runtime import client_call
+                    result = client_call(f, int(sys.argv[4]))
+            else:
+                result = dispatch(f, int(sys.argv[4]), grants)
         except (OSError, ValueError, TypeError):
             result = DENIED, 0, 0
         print(*result)

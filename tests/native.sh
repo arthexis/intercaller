@@ -151,3 +151,84 @@ assert len(calls)==9,calls
 assert calls[:4]==[["status","--json"]]*4,calls
 assert all(c[:2] in (["task","status"],["task","wait"]) and c[2:]==["0"*32,"--json"] for c in calls[4:]),calls
 PY
+
+# Native cross-call session: fixture only, no real AgentOps executable.
+mkdir session-fixture
+cp "$root/tests/fixtures/session/agent" session-fixture/agent
+chmod 700 session-fixture/agent
+python3 - "$root" <<'PY'
+import json,sys
+from pathlib import Path
+sys.path.insert(0,sys.argv[1])
+import intercaller as ic
+a=json.loads((Path(sys.argv[1])/"examples/agentops-session.json").read_text())
+for f in a["functions"]:
+    f["transport"]["executable"]=str(Path("session-fixture/agent").resolve())
+    f["transport"]["timeout_ms"]=1000
+Path("session.json").write_text(json.dumps(a))
+grants={str(f["label"]):ic.grant_for(f) for f in ic.registry(["session.json"])}
+Path("session-policy.json").write_text(json.dumps({"version":1,"grants":grants}))
+del grants["15114"]
+Path("session-no-cancel.json").write_text(json.dumps({"version":1,"grants":grants}))
+PY
+python3 "$root/intercaller.py" generate session.json --policy session-policy.json -o session-bindings.c
+cat > session-demo.i <<'EOF'
+DO :1 <- #1
+DO :8 <- #0
+PLEASE DO .9 <- #99
+DO .10 <- #99
+DO :2 <- #0
+DO (15110) NEXT
+PLEASE READ OUT .9 + .10
+DO :2 <- :8
+DO (15110) NEXT
+DO :1 <- :2
+PLEASE DO (15112) NEXT
+DO READ OUT :8 + .9
+DO (15114) NEXT
+DO READ OUT :8 + .9
+PLEASE DO (15113) NEXT
+DO READ OUT :8 + .9
+DO (15115) NEXT
+DO READ OUT :8 + .9
+PLEASE DO (15112) NEXT
+DO READ OUT :8 + .9
+DO GIVE UP
+EOF
+ick -b -e session-demo.i session-bindings.c
+python3 "$root/session_runtime.py" --manifest session.json --policy session-policy.json -- ./session-demo +wimpmode > session.out
+printf '0\n0\n1\n0\n1\n0\n4\n0\n1\n0\n0\n1\n' > session.expected
+diff -u session.expected session.out
+python3 - <<'PY'
+import json
+from pathlib import Path
+calls=[json.loads(x) for x in Path("session-fixture/session-calls.jsonl").read_text().splitlines()]
+assert [c[1] for c in calls]==["extract","status","cancel","wait"],calls
+tid=calls[0][calls[0].index("--task-id")+1]
+assert len(tid)==32 and all(c[2]==tid for c in calls[1:]),calls
+PY
+# Adoption must never acquire cancel rights.
+cat > session-adopt.i <<'EOF'
+DO :1 <- #1
+DO :8 <- #0
+PLEASE DO .9 <- #99
+DO .10 <- #99
+DO (15111) NEXT
+DO :1 <- :8
+PLEASE DO (15114) NEXT
+DO READ OUT :8 + .9
+DO GIVE UP
+EOF
+ick -b -e session-adopt.i session-bindings.c
+python3 "$root/session_runtime.py" --manifest session.json --policy session-policy.json -- ./session-adopt +wimpmode > session-adopt.out
+diff -u denied.expected session-adopt.out || {
+    printf '0\n2\n' > session-adopt.expected
+    diff -u session-adopt.expected session-adopt.out
+}
+test "$(wc -l < session-fixture/session-calls.jsonl)" -eq 5
+# A direct executable invocation has no session authority.
+./session-adopt +wimpmode > session-direct.out
+printf '0\n3\n' > session-direct.expected
+# The subsequent cancel input is zero but no session exists; no backend invocation.
+diff -u session-direct.expected session-direct.out
+test "$(wc -l < session-fixture/session-calls.jsonl)" -eq 5
