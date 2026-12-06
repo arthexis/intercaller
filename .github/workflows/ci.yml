@@ -95,7 +95,10 @@ jobs:
           for part in positive negative deep options; do
             /usr/bin/python3 benchmarks/upstream/compiler_contract.py --source "$RUNNER_TEMP/upstream" --ick "$RUNNER_TEMP/compiler/ick-native" --include "$include" --lib "$lib" --syslib "$syslib" --part "$part" --output "compiler-$part.json"
           done
+          /usr/bin/python3 benchmarks/upstream/expanded_contract.py --ick "$RUNNER_TEMP/compiler/ick-native" --include "$include" --lib "$lib" --syslib "$syslib" --output compiler-expanded.json
+          /usr/bin/python3 benchmarks/upstream/expanded_contract.py --ick "$RUNNER_TEMP/compiler/ick-native" --include "$include" --lib "$lib" --syslib "$syslib" --mixed --output compiler-mixed.json
           /usr/bin/python3 benchmarks/upstream/compiler_bench.py --ick "$RUNNER_TEMP/compiler/ick-native" --include "$include" --lib "$lib" --syslib "$syslib" --smoke --repeats 1 --output compiler-benchmark.json
+          /usr/bin/python3 benchmarks/upstream/compiler_bench.py --ick "$RUNNER_TEMP/compiler/ick-native" --include "$include" --lib "$lib" --syslib "$syslib" --case sieve --smoke --repeats 1 --output compiler-sieve.json
       - uses: actions/upload-artifact@v4
         with:
           name: upstream-compiler

@@ -32,6 +32,7 @@ def main():
         shutil.copyfile(d/"prebuilt"/f,d/f)
     shutil.copyfile(a.include/"config.h",d/"config.h")
     checked(["patch","--batch","--fuzz=0","-p1","-i",str(HERE/"compiler-native.patch")],d)
+    checked(["patch","--batch","--fuzz=0","-p1","-i",str(HERE/"compiler-expanded.patch")],d)
     cc=shutil.which(a.cc)
     if not cc: raise ValueError("C compiler missing")
     common=[cc,"-O2","-fcommon","-I.","-Isrc","-DICK_HAVE_STDINT_H=1","-DYYDEBUG"]

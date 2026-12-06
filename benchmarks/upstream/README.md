@@ -85,3 +85,10 @@ See [compiler patch and measured results](../results/compiler-native-2026-12-05/
 The isolated compiler-native.patch adds experimental -N. Build with
 build_native_compiler.py; test with compiler_contract.py and compiler_bench.py.
 No production integration or automatic use.
+
+## Expanded arithmetic and compiler fork
+
+See [expanded arithmetic and sieve results](../results/expanded-compiler-2026-12-05/README.md).
+The second compiler-expanded.patch applies after compiler-native.patch.
+The build helper applies both, and expanded_contract.py validates full
+register effects and mixed operations. See [fork proposal](FORK.md).

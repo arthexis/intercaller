@@ -1,0 +1,121 @@
+--- a/src/perpet.c
++++ b/src/perpet.c
+@@ -672,7 +672,21 @@
+       case NEXT:
+         if (tp->u.target >= 5000 && tp->u.target <= 5699) return 0;
+         if (tp->u.target >= 1000 && tp->u.target <= 1999) {
+-          if (tp->u.target != 1009 && tp->u.target != 1010) return 0;
++          switch (tp->u.target) {
++            case 1000:
++            case 1009:
++            case 1010:
++            case 1020:
++            case 1030:
++            case 1039:
++            case 1040:
++            case 1509:
++            case 1510:
++            case 1549:
++            case 1550:
++              break;
++            default: return 0;
++          }
+           ++calls;
+         }
+         break;
+--- a/src/feh2.c
++++ b/src/feh2.c
+@@ -2120,29 +2120,81 @@
+        * original NEXT and body for resource/ignore/trace fallback. */
+       if (native_arithmetic_prefix > 0 &&
+           tn-tuples < native_arithmetic_prefix && !tn->optversion &&
+-          (tn->u.target == 1009 || tn->u.target == 1010)) {
++          (tn->u.target == 1000 || tn->u.target == 1009 ||
++           tn->u.target == 1010 || tn->u.target == 1020 ||
++           tn->u.target == 1030 || tn->u.target == 1039 ||
++           tn->u.target == 1040 || tn->u.target == 1509 ||
++           tn->u.target == 1510 || tn->u.target == 1549 ||
++           tn->u.target == 1550)) {
+         atom *v;
+-        unsigned long ix[6];
++        unsigned long ix[6], tx[5];
+         unsigned int found=0, j;
+-        for (v=oblist; v<obdex; ++v)
++        for (v=oblist; v<obdex; ++v) {
+           if (v->type==ick_ONESPOT && v->extindex>=1 && v->extindex<=6) {
+             ix[v->extindex-1]=v->intindex;
+             found |= 1U << (v->extindex-1);
+           }
+-        if (found==63) {
++          if (v->type==ick_TWOSPOT && v->extindex>=1 && v->extindex<=5) {
++            tx[v->extindex-1]=v->intindex;
++            found |= 1U << (v->extindex+5);
++          }
++        }
++        if (found==2047) {
+           (void) fprintf(fp, "\t/* guarded native syslib %u */\n"
+              "\tif (!ick_printflow && ick_nextindex>=0 && "
+-             "ick_nextindex<=ick_MAXNEXT-16",tn->u.target);
++             "ick_nextindex<=ick_MAXNEXT-32",tn->u.target);
+           for (j=0;j<6;++j)
+             (void) fprintf(fp," && !ick_oneforget[%lu]",ix[j]);
++          for (j=0;j<5;++j)
++            (void) fprintf(fp," && !ick_twoforget[%lu]",tx[j]);
++          /* Checked overflow must execute the original diagnostic path. */
++          if (tn->u.target==1000 || tn->u.target==1030)
++            (void) fprintf(fp," && ((unsigned long)ick_onespots[%lu]%cick_onespots[%lu])<=65535UL",
++                 ix[0],tn->u.target==1000?'+':'*',ix[1]);
+           (void) fputs(") {\n",fp);
+-          if (tn->u.target==1009)
+-            (void) fprintf(fp,"\tunsigned long sum=(unsigned long)ick_onespots[%lu]+ick_onespots[%lu];\n"
+-                 "\tick_onespots[%lu]=(ick_type16)sum;\n"
+-                 "\tick_onespots[%lu]=sum>65535UL?2:1;\n",ix[0],ix[1],ix[2],ix[3]);
+-          else
+-            (void) fprintf(fp,"\tick_onespots[%lu]=(ick_type16)(ick_onespots[%lu]-ick_onespots[%lu]);\n",
+-                 ix[2],ix[0],ix[1]);
++          switch(tn->u.target) {
++          case 1000:
++            (void) fprintf(fp,"\tick_onespots[%lu]=(ick_type16)((unsigned long)ick_onespots[%lu]+ick_onespots[%lu]);\n",ix[2],ix[0],ix[1]);
++            break;
++          case 1009:
++            (void) fprintf(fp,"\tunsigned long value=(unsigned long)ick_onespots[%lu]+ick_onespots[%lu];\n"
++                 "\tick_onespots[%lu]=(ick_type16)value;\n"
++                 "\tick_onespots[%lu]=value>65535UL?2:1;\n",ix[0],ix[1],ix[2],ix[3]);
++            break;
++          case 1010:
++            (void) fprintf(fp,"\tick_onespots[%lu]=(ick_type16)((unsigned long)ick_onespots[%lu]-ick_onespots[%lu]);\n",ix[2],ix[0],ix[1]);
++            break;
++          case 1020:
++            (void) fprintf(fp,"\t++ick_onespots[%lu];\n",ix[0]);
++            break;
++          case 1030:
++            (void) fprintf(fp,"\tick_onespots[%lu]=(ick_type16)((unsigned long)ick_onespots[%lu]*ick_onespots[%lu]);\n",ix[2],ix[0],ix[1]);
++            break;
++          case 1039:
++            (void) fprintf(fp,"\tunsigned long value=(unsigned long)ick_onespots[%lu]*ick_onespots[%lu];\n"
++                 "\tick_onespots[%lu]=(ick_type16)value;\n"
++                 "\tick_onespots[%lu]=value>65535UL?2:1;\n",ix[0],ix[1],ix[2],ix[3]);
++            break;
++          case 1040:
++            (void) fprintf(fp,"\tick_onespots[%lu]=ick_onespots[%lu]?ick_onespots[%lu]/ick_onespots[%lu]:0;\n",ix[2],ix[1],ix[0],ix[1]);
++            break;
++          case 1509:
++            (void) fprintf(fp,"\tunsigned long long value=(unsigned long long)ick_twospots[%lu]+ick_twospots[%lu];\n"
++                 "\tick_twospots[%lu]=(ick_type32)value;\n"
++                 "\tick_twospots[%lu]=value>4294967295ULL?2:1;\n",tx[0],tx[1],tx[2],tx[3]);
++            break;
++          case 1510:
++            (void) fprintf(fp,"\tick_twospots[%lu]=(ick_type32)((unsigned long)ick_twospots[%lu]-ick_twospots[%lu]);\n",tx[2],tx[0],tx[1]);
++            break;
++          case 1549:
++            (void) fprintf(fp,"\tunsigned long long value=(unsigned long long)ick_twospots[%lu]*ick_twospots[%lu];\n"
++                 "\tick_twospots[%lu]=(ick_type32)value;\n"
++                 "\tick_twospots[%lu]=value>4294967295ULL?2:1;\n",tx[0],tx[1],tx[2],tx[3]);
++            break;
++          case 1550:
++            (void) fprintf(fp,"\tick_twospots[%lu]=ick_twospots[%lu]?ick_twospots[%lu]/ick_twospots[%lu]:0;\n",tx[2],tx[1],tx[0],tx[1]);
++            break;
++          }
+           (void) fprintf(fp,"\t} else {ick_pushnext(%d); goto L%u;}} case %d:;{;\n",
+             (int)(tn-tuples+1),tn->u.target,(int)(tn-tuples+1));
+           break;

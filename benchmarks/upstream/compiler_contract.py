@@ -81,7 +81,7 @@ def main():
                   ("backtracking",(a.source/"pit/tests/permute.i").read_text(),False,None,["-b","-m"],"-lickmt")]
     else:
         for path in sorted((HERE/"arithmetic-fixtures").glob("*.i")):
-            fixtures.append((path.stem,path.read_text(),False,None,["-b","-Of"],"-lick"))
+            fixtures.append((path.stem,path.read_text(),path.stem in ("overflow","multiply-overflow"),None,["-b","-Of"],"-lick"))
         fixtures += [("alias",source("alias",20,batches=25),False,b"500\n",["-b","-Of"],"-lick")]
     rows=[]
     with tempfile.TemporaryDirectory(prefix="ick-contract-") as tmp:
@@ -96,6 +96,8 @@ def main():
                 raise RuntimeError(f"{name}: oracle mismatch")
             if name=="backtracking" and len(out.splitlines())!=5040:
                 raise RuntimeError("backtracking output count")
+            if name in ("overflow","multiply-overflow") and not any(e.startswith(b"ICL000I") for e in errors):
+                raise RuntimeError("expected original arithmetic overflow")
             if name=="depth80" and not any(e.startswith(b"ICL123I") for e in errors):
                 raise RuntimeError("expected stock NEXT overflow")
             rows.append({"case":name,"sites":opt[0],"lines":len(out.splitlines()),
