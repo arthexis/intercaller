@@ -1,5 +1,6 @@
 """Session-local exact-source executable cache for isolated synthetic jobs."""
 import hashlib
+import re
 from pathlib import Path
 
 MAX_ARTIFACT = 4 * 1024 * 1024
@@ -21,7 +22,7 @@ def toolchain_stamp(mounts):
 def synthetic_compile_command(path, binding):
     """Use fixed flags with the documented rootless toolchain layout."""
     wrapper = path / "interactive-cc"
-    wrapper.write_text('#!/bin/sh\nexec /usr/bin/gcc "$@" -O0 -pipe\n', encoding="ascii")
+    wrapper.write_text(FAST_DRIVER, encoding="ascii")
     wrapper.chmod(0o700)
     return ["/usr/bin/env", "ICKINCLUDEDIR=/toolchain/usr/include/ick-0.29",
             "ICKLIBDIR=/toolchain/usr/lib", "ICKSYSDIR=/toolchain/usr/share/ick-0.29",
@@ -50,3 +51,59 @@ class ArtifactCache:
         if not data.startswith(b"\x7fELF") or len(data) > MAX_ARTIFACT:
             return
         self.key, self.data, self.diagnostics = key, data, dict(diagnostics)
+
+# Match only the fixed synthetic external-link invocation. Other compiler
+# command shapes retain the full GCC path.
+FAST_DRIVER = r"""#!/bin/sh
+set -eu
+if [ "$*" = "-L/toolchain/usr/lib -L/toolchain/usr/bin -L/toolchain/usr/bin/../lib -O2 -o program -Wl,-z,muldefs -DICK_HAVE_STDINT_H=1 -x c --std=c89 /tmp/ickectmp.c program.cio bindings.cio -lickec" ]; then
+  for name in dispatch binding; do
+    case "$name" in dispatch) src=/tmp/ickectmp.c;; binding) src=bindings.cio;; esac
+    hash=$(sha256sum "$src" | cut -d ' ' -f 1)
+    if [ -f "$name.key" ] && [ -f "$name.o" ] && [ "$(cat "$name.key")" = "$hash" ]; then
+      printf '%s\n' "$name" >> helper-hits
+    else
+      /usr/bin/gcc -O0 -pipe -DICK_HAVE_STDINT_H=1 --std=c89 -x c -c "$src" -o "$name.o"
+      printf '%s' "$hash" > "$name.key"
+    fi
+  done
+  exec /usr/bin/gcc -L/toolchain/usr/lib -L/toolchain/usr/bin -L/toolchain/usr/bin/../lib -O0 -pipe -o program -Wl,-z,muldefs -DICK_HAVE_STDINT_H=1 --std=c89 dispatch.o -x c program.cio -x none binding.o -lickec
+fi
+exec /usr/bin/gcc "$@" -O0 -pipe
+"""
+
+MAX_HELPER = 256 * 1024
+
+class HelperCache:
+    """Two bounded compiler-produced objects, matched by hash inside sandbox."""
+    def __init__(self):
+        self.clear()
+
+    def clear(self):
+        self.items = {}
+
+    def restore(self, path):
+        for name, (key, data) in self.items.items():
+            (path / (name+".key")).write_bytes(key)
+            (path / (name+".o")).write_bytes(data)
+
+    def remember(self, path):
+        for name in ("dispatch", "binding"):
+            keyfile, obj = path / (name+".key"), path / (name+".o")
+            if any(not p.is_file() or p.is_symlink() for p in (keyfile, obj)):
+                continue
+            with keyfile.open("rb") as stream:
+                key = stream.read(65)
+            with obj.open("rb") as stream:
+                data = stream.read(MAX_HELPER + 1)
+            if re.fullmatch(b"[0-9a-f]{64}", key) and data.startswith(b"\x7fELF") and len(data) <= MAX_HELPER:
+                self.items[name] = (key, data)
+
+    @staticmethod
+    def hits(path):
+        file = path / "helper-hits"
+        if not file.is_file() or file.is_symlink():
+            return []
+        with file.open("rb") as stream:
+            values = stream.read(64).splitlines()
+        return [name for name in ("dispatch", "binding") if name.encode() in values]

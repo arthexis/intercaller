@@ -52,6 +52,22 @@ def main():
             assert actual["run"]["stdout"]==f"{value}\n0\n0\n",actual
             if runner.mounts:
                 assert actual["artifact_cache_hit"],actual
+        if runner.mounts:
+            from unittest.mock import patch
+            edited=ide.DEMO_SOURCE.replace("#42","#56")
+            first=job(edited,mode="compile",profile="synthetic")
+            assert first["status"]=="compiled" and set(first["helper_cache_hits"])=={"dispatch","binding"},first
+            # A mismatched cached content key must cause recompilation.
+            key,data=runner.helpers.items["binding"]
+            runner.helpers.items["binding"]=(b"0"*64,data)
+            second=job(edited.replace("#56","#57"),mode="compile",profile="synthetic")
+            assert second["status"]=="compiled" and second["helper_cache_hits"]==["dispatch"],second
+            assert runner.helpers.items["binding"][0]==key
+            with patch.object(ide.autoload,"synthetic_registry",return_value=([],{})):
+                denied=job(edited.replace("#56","#57"),profile="synthetic")
+                assert denied["status"]=="binding_failed" and denied["run"] is None,denied
+            assert not runner.helpers.items and runner.artifacts.data is None
+            print("helper content mismatch, fresh authority and cache invalidation passed")
         print("exact source cache, changed source miss and fresh stdin passed")
         assert job(ide.DEMO_SOURCE, profile="plain")["status"] == "compile_failed"
         local = ("DO .1 <- #1\nPLEASE DO (4800) NEXT\nDO READ OUT .1\nDO GIVE UP\n"

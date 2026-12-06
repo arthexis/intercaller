@@ -39,6 +39,7 @@ def measure(compiler,repeats):
                 source=ide.DEMO_SOURCE.replace("#42",f"#{43+n}")
                 result,elapsed=call("compile",source,True)
                 assert result["status"]=="compiled" and not result["artifact_cache_hit"],result
+                assert set(result["helper_cache_hits"])=={"dispatch","binding"},result
                 edits.append(elapsed)
                 result,elapsed=call("run",source)
                 assert result["status"]=="completed" and result["run"]["stdout"]==f"{43+n}\n0\n0\n",result

@@ -35,7 +35,12 @@ A Runner additionally holds at most one 4 MiB exact-source ELF snapshot in
 memory after a successful compile, keyed by source, binding and compiler
 layout file identities/timestamps. Every hit re-parses the source and
 revalidates the exact descriptor lock and grant. A changed toolchain stamp
-invalidates both caches. No cache is shared with other sessions or persisted.
+invalidates all caches. The fast driver also caches at most two 256 KiB helper objects (dispatcher
+and synthetic binding), using SHA-256 of their exact post-prelink input.
+The check occurs inside the fresh sandbox. A mismatched key recompiles the
+helper; different command shapes use the ordinary full GCC path. The
+edited program is still compiled and linked on each distinct-source job.
+No cache is shared with other sessions or persisted.
 The executable is copied into a fresh sandbox; stdin is fresh and output is
 never cached. Plain programs continue to use ordinary compiler settings.
 This assumes the trusted local OS/compiler remains stable during a job;

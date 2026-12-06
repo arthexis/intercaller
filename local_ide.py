@@ -17,7 +17,7 @@ import tempfile
 import threading
 import time
 import compiler_autoload as autoload
-from ide_artifacts import ArtifactCache, toolchain_stamp, synthetic_compile_command
+from ide_artifacts import ArtifactCache, HelperCache, toolchain_stamp, synthetic_compile_command
 
 MAX_SOURCE = 65536
 MAX_INPUT = 16384
@@ -186,6 +186,7 @@ class Runner:
         self.mounts, self.ick = compiler_mount(compiler)
         self.binding_cache = SyntheticCache("/toolchain/usr/include/ick-0.29" if self.mounts else None)
         self.artifacts = ArtifactCache()
+        self.helpers = HelperCache()
         self.stamp = toolchain_stamp(self.mounts)
         self.lock = threading.Condition()
         self.active = None
@@ -212,6 +213,7 @@ class Runner:
                 self.active[1].set()
             self.lock.wait_for(lambda: self.active is None, timeout=3)
             self.artifacts.clear()
+            self.helpers.clear()
 
     def job(self, payload):
         p = validated(payload)
@@ -240,6 +242,7 @@ class Runner:
                         stamp = toolchain_stamp(self.mounts)
                         if stamp != self.stamp:
                             self.artifacts.clear()
+                            self.helpers.clear()
                             self.binding_cache = SyntheticCache(self.binding_cache.include)
                             self.stamp = stamp
                         probe = bounded(prefix + [self.ick, "--syntax-metadata", "program.i"], cancel, COMPILE_SECONDS)
@@ -269,6 +272,7 @@ class Runner:
                                 artifact_key = (self.stamp, p["source"], autoload.native_identity_source(selected, grants))
                     except (OSError, ValueError) as error:
                         self.artifacts.clear()
+                        self.helpers.clear()
                         return resolution_failure(error, round((time.monotonic()-resolution_started)*1000, 2))
                 resolution_ms = round((time.monotonic()-resolution_started)*1000, 2)
                 compile_result = None
@@ -276,18 +280,23 @@ class Runner:
                     compile_result = self.artifacts.restore(artifact_key, path / "program")
                     artifact_hit = compile_result is not None
                 if compile_result is None:
+                    if artifact_key is not None:
+                        self.helpers.restore(path)
                     compile_result = bounded(prefix + command, cancel, COMPILE_SECONDS)
                 result = {"status": "compile_failed", "compile": compile_result, "run": None,
                           "bindings": [f["label"] for f in selected], "resolution_ms": resolution_ms, "binding_cache_hit": binding_cache_hit,
-                          "artifact_cache_hit": artifact_hit, "stages_ms": profile_ms}
+                          "artifact_cache_hit": artifact_hit, "helper_cache_hits": self.helpers.hits(path),
+                          "stages_ms": profile_ms}
                 if compile_result["status"] != "finished" or compile_result["exit_code"] != 0:
                     self.artifacts.clear()
+                    self.helpers.clear()
                     if compile_result["status"] != "finished":
                         result["status"] = compile_result["status"]
                     return result
                 if artifact_key is not None and not artifact_hit and not cancel.is_set():
                     if toolchain_stamp(self.mounts) == self.stamp:
                         self.artifacts.remember(artifact_key, path / "program", compile_result)
+                        self.helpers.remember(path)
                 if cancel.is_set():
                     result["status"] = "stopped"
                     return result
