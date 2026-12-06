@@ -2,7 +2,7 @@
 
 This is an operator-only utility, not an MCP tool, daemon, installed application
 component, OAuth client or new authorization mechanism. It assumes the already
-authorized example-node (arthe, UID 1000) SSH alias watchtower, pinned host key,
+authorized example-node (operator-approved account and UID) SSH alias watchtower, pinned host key,
 noninteractive operator sudo, trusted operating systems and an approved exact
 checkout of this repository. It must not be invoked by untrusted agents,
 ordinary MCP requests or automation. Never run with shell tracing, debugger,
@@ -10,7 +10,7 @@ process recording or a compromised host.
 
 ## Synthetic validation (no real issuer)
 
-On example-node from a reviewed exact checkout:
+On the authorized node from a reviewed exact checkout (example identifiers below are illustrative; the current wrapper still enforces its fixed local policy):
 
     /usr/bin/python3 -B -m unittest discover -s tests -p test_watchtower_bearer_transfer.py -v
     /usr/bin/python3 -B watchtower_bearer_transfer.py --synthetic-ssh
