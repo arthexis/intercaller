@@ -53,6 +53,14 @@ class ResourceTable:
             raise ValueError("invalid or expired handle")
         return entry["payload"]
 
+    def replace(self, handle, kind, payload):
+        self.get(handle,kind)
+        size = len(ic.canonical(payload).encode("ascii"))
+        if size + sum(e["size"] for h,e in self.entries.items() if h != handle) > MAX_BYTES:
+            raise ValueError("resource capacity exceeded")
+        self.entries[handle]["payload"] = copy.deepcopy(payload)
+        self.entries[handle]["size"] = size
+
     def release(self, handle, kind):
         self.get(handle, kind)
         del self.entries[handle]
@@ -99,14 +107,21 @@ class Session:
         try:
             f = self.functions.get(descriptor["label"])
             ic.require(f is not None and f == descriptor, "descriptor not in launcher registry")
-            ic.require(f["transport"]["type"] == "agentops-session", "not a session function")
+            ic.require(f["transport"]["type"] in ("agentops-session","mcp-stdio","mcp-resource"), "not a session function")
             grants = ic.policy(self.policy_path)
             if grants.get(str(f["label"])) != ic.grant_for(f):
                 return ic.DENIED,0,0
             arg = f["argument"]
             ic.require(type(value) is int and arg["min"] <= value <= arg["max"], "invalid input")
+            t = f["transport"]
+            if t["type"] == "mcp-stdio":
+                from mcp_stdio import invoke
+                return invoke(t,value,self.table)
+            if t["type"] == "mcp-resource":
+                from mcp_stdio import helper
+                return helper(t,value,self.table)
             return self.agentops(f, value)
-        except (ValueError, TypeError, KeyError):
+        except (ValueError, TypeError, KeyError, IndexError, RecursionError):
             return ic.INVALID,0,0
         except OSError:
             return ic.UNAVAILABLE,0,0

@@ -14,7 +14,7 @@ from pathlib import Path
 
 NAME = re.compile(r"[a-z][a-z0-9_-]{0,47}\Z")
 REGISTER = re.compile(r"[.:][1-8]\Z")
-RANGES = {"lcd-sound": (15000, 15099), "agentops": (15100, 15199), "demo": (15800, 15899)}
+RANGES = {"lcd-sound": (15000, 15099), "agentops": (15100, 15199), "demo": (15800, 15899), "mcp": (16000, 16099)}
 OK, INVALID, DENIED, UNAVAILABLE, TIMEOUT, FAILED = range(6)
 MAX_OUTPUT = 4096
 SOUNDS = frozenset(('attention','busy','critical','email','error','noise','notice','ok','undervoltage','warning'))
@@ -91,9 +91,39 @@ def validate_function(f, provider):
         validate_agentops(f, provider)
     elif t.get("type") == "agentops-session":
         validate_session(f, provider)
+    elif t.get("type") in ("mcp-stdio", "mcp-resource"):
+        validate_mcp(f, provider)
     else:
         raise ValueError("unsupported transport")
     return f
+
+def validate_mcp(f, provider):
+    from mcp_stdio import validate_endpoint, contract, validate_args
+    t = f["transport"]
+    require(provider == "mcp" and f["argument"]["register"] == ":1"
+            and f["result"] == ":8" and f["argument"]["min"] >= 1, "MCP ABI requires :1/:8")
+    if t["type"] == "mcp-stdio":
+        exact(t, ("type","endpoint","contract","presets"))
+        require(16000 <= f["label"] <= 16079, "invalid MCP tool label")
+        validate_endpoint(t["endpoint"])
+        require(contract(t["contract"]) == t["contract"], "invalid locked contract")
+        p = t["presets"]
+        require(type(p) is dict and 1 <= len(p) <= 32, "invalid MCP presets")
+        for key,args in p.items():
+            require(re.fullmatch(r"[1-9][0-9]{0,9}",key)
+                    and f["argument"]["min"] <= int(key) <= f["argument"]["max"], "invalid preset ID")
+            validate_args(t["contract"]["inputSchema"],args)
+    else:
+        require(16080 <= f["label"] <= 16099 and f["permission"] == "read", "invalid MCP resource label")
+        if t.get("operation") == "release":
+            exact(t,("type","operation"))
+        else:
+            exact(t,("type","operation","endpoint_sha256","pointer"))
+            require(t["operation"] == "uint32" and type(t["endpoint_sha256"]) is str
+                    and re.fullmatch(r"[0-9a-f]{64}",t["endpoint_sha256"]), "invalid resource projection")
+            p=t["pointer"]
+            require(type(p) is str and len(p) <= 256 and re.fullmatch(r"/(?:[^~/]|~[01]|/)*",p),
+                    "invalid JSON pointer")
 
 def validate_lcd(f, provider):
     t = f["transport"]
@@ -414,7 +444,7 @@ def dispatch(f, value, grants):
         return dispatch_lcd(t, value)
     if t["type"] == "agentops":
         return dispatch_agentops(t, value, 65535 if f["result"][0] == "." else 4294967295)
-    if t["type"] == "agentops-session":
+    if t["type"] in ("agentops-session","mcp-stdio","mcp-resource"):
         return UNAVAILABLE, 0, 0  # session transport requires private launcher
     return bounded_cli(t, value, 65535 if f["result"][0] == "." else 4294967295)
 
@@ -454,7 +484,7 @@ def main():
         try:
             f = parse(sys.argv[3])
             grants = policy(sys.argv[2])
-            if f.get("transport", {}).get("type") == "agentops-session":
+            if f.get("transport", {}).get("type") in ("agentops-session","mcp-stdio","mcp-resource"):
                 if grants.get(str(f["label"])) != grant_for(f):
                     result = DENIED, 0, 0
                 else:

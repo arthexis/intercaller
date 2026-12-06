@@ -232,3 +232,65 @@ printf '0\n3\n' > session-direct.expected
 # The subsequent cancel input is zero but no session exists; no backend invocation.
 diff -u session-direct.expected session-direct.out
 test "$(wc -l < session-fixture/session-calls.jsonl)" -eq 5
+
+# Generic MCP native fixture. Discovery never grants or calls tools.
+mkdir mcp-fixture
+/usr/bin/python3 - "$root" <<'PY'
+import json,sys
+from pathlib import Path
+sys.path.insert(0,sys.argv[1])
+import intercaller as ic
+from mcp_stdio import lock
+root=Path(sys.argv[1])
+endpoint={"argv":["/usr/bin/python3",str(root/"tests/fixtures/mcp_server.py"),str(Path("mcp-fixture").resolve())],"timeout_ms":3000}
+m=lock(endpoint,{"alpha":{"permission":"read","presets":{"1":{"value":41}}}})
+base={"argument":{"register":":1","min":1,"max":4294967295},"result":":8","permission":"read"}
+m["functions"] += [dict(base,name="project",label=16080,transport={"type":"mcp-resource","operation":"uint32","endpoint_sha256":ic.fingerprint(endpoint),"pointer":"/structuredContent/value"}),dict(base,name="release",label=16081,transport={"type":"mcp-resource","operation":"release"})]
+Path("mcp.json").write_text(ic.canonical(m))
+grants={str(f["label"]):ic.grant_for(f) for f in ic.registry(["mcp.json"])}
+Path("mcp-policy.json").write_text(ic.canonical({"version":1,"grants":grants}))
+PY
+/usr/bin/python3 "$root/intercaller.py" generate mcp.json --policy mcp-policy.json -o mcp-bindings.c
+cat > mcp-demo.i <<'EOF'
+DO :1 <- #1
+DO :8 <- #0
+PLEASE DO .9 <- #99
+DO .10 <- #99
+DO :2 <- #0
+DO (16000) NEXT
+PLEASE READ OUT .9 + .10
+DO :2 <- :8
+DO :1 <- :2
+PLEASE DO (16080) NEXT
+DO READ OUT :8 + .9
+DO (16081) NEXT
+DO READ OUT :8 + .9
+PLEASE DO (16080) NEXT
+DO READ OUT :8 + .9
+DO GIVE UP
+EOF
+ick -b -e mcp-demo.i mcp-bindings.c
+/usr/bin/python3 "$root/session_runtime.py" --manifest mcp.json --policy mcp-policy.json -- ./mcp-demo +wimpmode > mcp.out
+printf '0\n0\n42\n0\n1\n0\n0\n1\n' > mcp.expected
+diff -u mcp.expected mcp.out
+/usr/bin/python3 - <<'PY'
+import json
+from pathlib import Path
+calls=[json.loads(x) for x in Path("mcp-fixture/calls.jsonl").read_text().splitlines()]
+assert len([c for c in calls if c.get("method")=="tools/list"])==4,calls
+assert [c["params"] for c in calls if c.get("method")=="tools/call"]==[{"name":"alpha","arguments":{"value":41}}],calls
+PY
+printf 'drift\n' > mcp-fixture/mode
+/usr/bin/python3 "$root/session_runtime.py" --manifest mcp.json --policy mcp-policy.json -- ./mcp-demo +wimpmode > mcp-drift.out
+printf '5\n3\n0\n1\n0\n1\n0\n1\n' > mcp-drift.expected
+diff -u mcp-drift.expected mcp-drift.out
+cp deny.json mcp-policy.json
+/usr/bin/python3 "$root/session_runtime.py" --manifest mcp.json --policy mcp-policy.json -- ./mcp-demo +wimpmode > mcp-denied.out
+printf '2\n0\n0\n2\n0\n2\n0\n2\n' > mcp-denied.expected
+diff -u mcp-denied.expected mcp-denied.out
+/usr/bin/python3 - <<'PY'
+import json
+from pathlib import Path
+calls=[json.loads(x) for x in Path("mcp-fixture/calls.jsonl").read_text().splitlines()]
+assert len([c for c in calls if c.get("method")=="tools/call"])==1,calls
+PY

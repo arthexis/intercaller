@@ -16,7 +16,8 @@
       "enum": [
         "lcd-sound",
         "agentops",
-        "demo"
+        "demo",
+        "mcp"
       ]
     },
     "functions": {
@@ -42,7 +43,7 @@
           "label": {
             "type": "integer",
             "minimum": 15000,
-            "maximum": 15899
+            "maximum": 16099
           },
           "argument": {
             "type": "object",
@@ -545,6 +546,132 @@
                     ]
                   }
                 }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "type",
+                  "endpoint",
+                  "contract",
+                  "presets"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "mcp-stdio"
+                  },
+                  "endpoint": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "argv",
+                      "timeout_ms"
+                    ],
+                    "properties": {
+                      "argv": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 16,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 512,
+                          "pattern": "^[ -~]+$"
+                        },
+                        "prefixItems": [
+                          {
+                            "type": "string",
+                            "pattern": "^/"
+                          }
+                        ]
+                      },
+                      "timeout_ms": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 5000
+                      }
+                    }
+                  },
+                  "contract": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "name",
+                      "inputSchema",
+                      "outputSchema"
+                    ],
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128
+                      },
+                      "inputSchema": {
+                        "type": "object"
+                      },
+                      "outputSchema": {
+                        "type": [
+                          "object",
+                          "null"
+                        ]
+                      }
+                    }
+                  },
+                  "presets": {
+                    "type": "object",
+                    "minProperties": 1,
+                    "maxProperties": 32,
+                    "propertyNames": {
+                      "pattern": "^[1-9][0-9]{0,9}$"
+                    },
+                    "additionalProperties": {
+                      "type": "object"
+                    }
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "type",
+                  "operation"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "mcp-resource"
+                  },
+                  "operation": {
+                    "const": "release"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "type",
+                  "operation",
+                  "endpoint_sha256",
+                  "pointer"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "mcp-resource"
+                  },
+                  "operation": {
+                    "const": "uint32"
+                  },
+                  "endpoint_sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "pointer": {
+                    "type": "string",
+                    "maxLength": 256,
+                    "pattern": "^/(?:[^~/]|~[01]|/)*$"
+                  }
+                }
               }
             ]
           }
@@ -738,6 +865,84 @@
                 }
               ]
             }
+          },
+          {
+            "if": {
+              "properties": {
+                "transport": {
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "mcp-stdio",
+                        "mcp-resource"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "argument": {
+                  "properties": {
+                    "register": {
+                      "const": ":1"
+                    },
+                    "min": {
+                      "minimum": 1
+                    }
+                  }
+                },
+                "result": {
+                  "const": ":8"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "transport": {
+                  "properties": {
+                    "type": {
+                      "const": "mcp-stdio"
+                    }
+                  }
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "label": {
+                  "minimum": 16000,
+                  "maximum": 16079
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "transport": {
+                  "properties": {
+                    "type": {
+                      "const": "mcp-resource"
+                    }
+                  }
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "permission": {
+                  "const": "read"
+                },
+                "label": {
+                  "minimum": 16080,
+                  "maximum": 16099
+                }
+              }
+            }
           }
         ]
       }
@@ -893,6 +1098,62 @@
                     "properties": {
                       "type": {
                         "const": "agentops-session"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "provider": {
+            "const": "mcp"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "functions": {
+            "items": {
+              "properties": {
+                "label": {
+                  "minimum": 16000,
+                  "maximum": 16099
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "provider": {
+            "not": {
+              "const": "mcp"
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "functions": {
+            "items": {
+              "properties": {
+                "transport": {
+                  "not": {
+                    "properties": {
+                      "type": {
+                        "enum": [
+                          "mcp-stdio",
+                          "mcp-resource"
+                        ]
                       }
                     }
                   }
