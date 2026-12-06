@@ -60,6 +60,30 @@ class InputTests(unittest.TestCase):
                 self.assertEqual(invoke.call_count,1)
                 with self.assertRaises(ValueError):
                     cache.prepare(work,threading.Event(),["sandbox"],selection,{})
+    def test_artifact_cache(self):
+        from ide_artifacts import ArtifactCache, MAX_ARTIFACT
+        cache=ArtifactCache()
+        with tempfile.TemporaryDirectory() as tmp:
+            target=Path(tmp)/"program"
+            target.write_bytes(b"\x7fELFfixture")
+            diag={"status":"finished","exit_code":0,"elapsed_ms":123,"first_output_ms":None}
+            cache.remember(("toolchain","source","grant"),target,diag)
+            target.unlink()
+            self.assertIsNone(cache.restore(("toolchain","changed","grant"),target))
+            self.assertIsNone(cache.restore(("changed","source","grant"),target))
+            self.assertIsNone(cache.restore(("toolchain","source","denied"),target))
+            result=cache.restore(("toolchain","source","grant"),target)
+            self.assertEqual(result["elapsed_ms"],0)
+            self.assertEqual(target.read_bytes(),b"\x7fELFfixture")
+            target.write_bytes(b"\x7fELF"+b"x"*MAX_ARTIFACT)
+            cache.clear()
+            cache.remember("large",target,diag)
+            self.assertIsNone(cache.restore("large",target))
+            target.unlink()
+            target.symlink_to(Path(tmp)/"missing")
+            cache.remember("symlink",target,diag)
+            self.assertIsNone(cache.restore("symlink",target))
+
     def test_invalid_compiler(self):
         with self.assertRaises((ValueError, OSError)):
             ide.Runner("/bin/sh")

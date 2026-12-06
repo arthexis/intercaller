@@ -13,7 +13,7 @@ the server with Ctrl+C. Never publish or forward it. No services installed.
 Plain INTERCAL or opt-in synthetic extension autoload (see [compiler autoload](compiler-autoload.md)). Compile or Run explicitly (Ctrl+Enter), pass standard
 input in WIMP mode, see compiler diagnostics, stdout and stderr separately.
 Stop requests cancel the matching job; one active job at a time. Edited
-source invalidates previous results. Optional compile-on-edit uses a 250 ms debounce; superseded compilations receive Stop requests and stale responses are discarded. Editing never runs programs. Timings are returned in milliseconds
+source invalidates previous results. Optional compile-on-edit uses a 120 ms synthetic / 250 ms plain debounce; superseded compilations receive Stop requests and stale responses are discarded. Editing never runs programs. Timings are returned in milliseconds
 and first program stdout is measured separately in the API.
 
 A job uses a private temporary directory and a new Bubblewrap namespace
@@ -37,3 +37,5 @@ Do not run untrusted workloads on a sensitive machine. Only the checked-in examp
 The browser test requires Chromium and Python websockets (10.4 or newer), with a disposable profile and normal sandbox. The remote execution job on example-node has a 32-task cgroup limit; Chromium cannot launch there. Use a normal local session with sufficient capacity, not a sandbox or policy bypass. CI executes the same native and browser acceptance on a GitHub-hosted Ubuntu 22.04 runner with mandatory isolation. Cold means fresh Runner/IDE session, not flushed OS caches. Warm means repeated jobs after warmup. Backend latency excludes HTTP and debounce; browser latency includes UI feedback. p95 uses nearest rank. No timing thresholds in CI.
 
 Synthetic autoload now requires the native metadata compiler; see [compiler autoload](compiler-autoload.md). Plain compilation remains available on stock compilers.
+
+Synthetic compilations on the fixed rootless toolchain use fast GCC settings and may reuse one exact-source executable in memory. A fresh isolated execution still occurs on every explicit Run. See the compiler autoload contract for cache limits and invalidation.

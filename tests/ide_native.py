@@ -34,7 +34,7 @@ def main():
         print("synthetic identity run and compile-only passed")
         assert result["bindings"] == [4800]
         if runner.mounts:
-            assert result["binding_cache_hit"], result
+            assert result["binding_cache_hit"] and result["artifact_cache_hit"], result
         import intercaller as ic
         f=ide.autoload.IDENTITY
         for value in (0,1,100,101,65535):
@@ -42,8 +42,33 @@ def main():
             status, output, detail=ic.dispatch(f,value,{"4800":ic.grant_for(f)})
             assert actual["status"]=="completed" and actual["run"]["stdout"]==f"{output}\n{status}\n{detail}\n",actual
             if runner.mounts:
-                assert actual["binding_cache_hit"],actual
+                assert actual["binding_cache_hit"] and not actual["artifact_cache_hit"],actual
 
+        source=ide.DEMO_SOURCE.replace("DO .1 <- #42", "DO WRITE IN .1")
+        compiled=job(source, mode="compile", profile="synthetic")
+        assert compiled["status"]=="compiled" and not compiled["artifact_cache_hit"],compiled
+        for value in (23,99):
+            actual=job(source,stdin=f"{value}\n",profile="synthetic")
+            assert actual["run"]["stdout"]==f"{value}\n0\n0\n",actual
+            if runner.mounts:
+                assert actual["artifact_cache_hit"],actual
+        if runner.mounts:
+            from unittest.mock import patch
+            edited=ide.DEMO_SOURCE.replace("#42","#56")
+            first=job(edited,mode="compile",profile="synthetic")
+            assert first["status"]=="compiled" and set(first["helper_cache_hits"])=={"dispatch","binding"},first
+            # A mismatched cached content key must cause recompilation.
+            key,data=runner.helpers.items["binding"]
+            runner.helpers.items["binding"]=(b"0"*64,data)
+            second=job(edited.replace("#56","#57"),mode="compile",profile="synthetic")
+            assert second["status"]=="compiled" and second["helper_cache_hits"]==["dispatch"],second
+            assert runner.helpers.items["binding"][0]==key
+            with patch.object(ide.autoload,"synthetic_registry",return_value=([],{})):
+                denied=job(edited.replace("#56","#57"),profile="synthetic")
+                assert denied["status"]=="binding_failed" and denied["run"] is None,denied
+            assert not runner.helpers.items and runner.artifacts.data is None
+            print("helper content mismatch, fresh authority and cache invalidation passed")
+        print("exact source cache, changed source miss and fresh stdin passed")
         assert job(ide.DEMO_SOURCE, profile="plain")["status"] == "compile_failed"
         local = ("DO .1 <- #1\nPLEASE DO (4800) NEXT\nDO READ OUT .1\nDO GIVE UP\n"
                  "(4800) PLEASE DO .1 <- #42\nDO RESUME #1\n")
@@ -71,6 +96,26 @@ def main():
         auto = job(comment, profile="synthetic")
         assert plain["status"] == auto["status"] == "completed" and auto["bindings"] == [], auto
         print("autoload disabled, local collision, literals, comment, unknown label, missing ABI registers, multiline NEXT and syslib differential passed")
+        if runner.mounts:
+            from unittest.mock import patch
+            for source, stdin in ((ide.DEMO_SOURCE,""), (mixed,""),
+                    (ide.DEMO_SOURCE.replace("#42","#101"),""),
+                    (ide.DEMO_SOURCE.replace("DO .1 <- #42","DO WRITE IN .1"),"27\n")):
+                data=dict(id="c"*32, mode="run", source=source, stdin=stdin, profile="synthetic")
+                fast=ide.Runner(args.compiler)
+                slow=ide.Runner(args.compiler)
+                try:
+                    actual=fast.job(data)
+                    with patch.object(ide,"synthetic_compile_command",
+                            side_effect=lambda path,binding:[slow.ick,"-b","-e","program.i",binding]):
+                        reference=slow.job(data)
+                    assert actual["status"]==reference["status"]=="completed",(actual,reference)
+                    assert actual["run"]["stdout"]==reference["run"]["stdout"],(actual,reference)
+                    assert not actual["artifact_cache_hit"] and not reference["artifact_cache_hit"]
+                finally:
+                    fast.close(); slow.close()
+            print("O0/O2 isolated differential passed")
+
 
         result = job(ide.STARTER, mode="compile")
         assert result["status"] == "compiled" and result["run"] is None

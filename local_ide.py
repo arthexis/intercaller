@@ -17,6 +17,7 @@ import tempfile
 import threading
 import time
 import compiler_autoload as autoload
+from ide_artifacts import ArtifactCache, HelperCache, toolchain_stamp, synthetic_compile_command
 
 MAX_SOURCE = 65536
 MAX_INPUT = 16384
@@ -184,6 +185,9 @@ class Runner:
     def __init__(self, compiler):
         self.mounts, self.ick = compiler_mount(compiler)
         self.binding_cache = SyntheticCache("/toolchain/usr/include/ick-0.29" if self.mounts else None)
+        self.artifacts = ArtifactCache()
+        self.helpers = HelperCache()
+        self.stamp = toolchain_stamp(self.mounts)
         self.lock = threading.Condition()
         self.active = None
         self.closed = False
@@ -208,6 +212,8 @@ class Runner:
             if self.active is not None:
                 self.active[1].set()
             self.lock.wait_for(lambda: self.active is None, timeout=3)
+            self.artifacts.clear()
+            self.helpers.clear()
 
     def job(self, payload):
         p = validated(payload)
@@ -226,36 +232,73 @@ class Runner:
                 prefix = sandbox_prefix(tmp, self.mounts)
                 command = [self.ick, "-b", "program.i"]
                 selected = []
+                profile_ms = {"parser": 0, "resolver": 0, "binding": 0}
+                artifact_key = None
+                artifact_hit = False
                 binding_cache_hit = False
                 resolution_started = time.monotonic()
                 if p.get("profile", "plain") == "synthetic" and autoload.needs_probe(p["source"]):
                     try:
+                        stamp = toolchain_stamp(self.mounts)
+                        if stamp != self.stamp:
+                            self.artifacts.clear()
+                            self.helpers.clear()
+                            self.binding_cache = SyntheticCache(self.binding_cache.include)
+                            self.stamp = stamp
                         probe = bounded(prefix + [self.ick, "--syntax-metadata", "program.i"], cancel, COMPILE_SECONDS)
                         if probe["status"] != "finished" or probe["exit_code"] != 0:
                             if probe["status"] == "finished":
                                 probe["stderr"] += "\nNative syntax metadata required for synthetic autoload.\n"
                             return {"status": "compile_failed" if probe["status"] == "finished" else probe["status"],
                                     "compile": probe, "run": None, "bindings": []}
+                        profile_ms["parser"] = probe["elapsed_ms"]
+                        stage = time.monotonic()
                         definitions, calls, reverse, registers = autoload.parse_metadata(probe["stdout"])
                         functions, grants = autoload.synthetic_registry(DEMO_DIR / "identity.json",
                             DEMO_DIR / "identity-lock.json", DEMO_DIR / "identity-policy.json")
                         selected = autoload.resolve(definitions, calls, reverse, registers, functions, grants)
+                        profile_ms["resolver"] = round((time.monotonic()-stage)*1000,2)
                         if selected:
+                            stage = time.monotonic()
                             generated, binding_file, binding_cache_hit = self.binding_cache.prepare(
                                 path, cancel, prefix, selected, grants)
                             if generated is not None:
                                 return {"status": "binding_failed" if generated["status"] == "finished" else generated["status"],
                                         "compile": generated, "run": None, "bindings": []}
+                            profile_ms["binding"] = round((time.monotonic()-stage)*1000,2)
                             command = [self.ick, "-b", "-e", "program.i", binding_file]
+                            if self.mounts:
+                                command = synthetic_compile_command(path, binding_file)
+                                artifact_key = (self.stamp, p["source"], autoload.native_identity_source(selected, grants))
                     except (OSError, ValueError) as error:
+                        self.artifacts.clear()
+                        self.helpers.clear()
                         return resolution_failure(error, round((time.monotonic()-resolution_started)*1000, 2))
                 resolution_ms = round((time.monotonic()-resolution_started)*1000, 2)
-                compile_result = bounded(prefix + command, cancel, COMPILE_SECONDS)
+                compile_result = None
+                if artifact_key is not None and not cancel.is_set():
+                    compile_result = self.artifacts.restore(artifact_key, path / "program")
+                    artifact_hit = compile_result is not None
+                if compile_result is None:
+                    if artifact_key is not None:
+                        self.helpers.restore(path)
+                    compile_result = bounded(prefix + command, cancel, COMPILE_SECONDS)
                 result = {"status": "compile_failed", "compile": compile_result, "run": None,
-                          "bindings": [f["label"] for f in selected], "resolution_ms": resolution_ms, "binding_cache_hit": binding_cache_hit}
+                          "bindings": [f["label"] for f in selected], "resolution_ms": resolution_ms, "binding_cache_hit": binding_cache_hit,
+                          "artifact_cache_hit": artifact_hit, "helper_cache_hits": self.helpers.hits(path),
+                          "stages_ms": profile_ms}
                 if compile_result["status"] != "finished" or compile_result["exit_code"] != 0:
+                    self.artifacts.clear()
+                    self.helpers.clear()
                     if compile_result["status"] != "finished":
                         result["status"] = compile_result["status"]
+                    return result
+                if artifact_key is not None and not artifact_hit and not cancel.is_set():
+                    if toolchain_stamp(self.mounts) == self.stamp:
+                        self.artifacts.remember(artifact_key, path / "program", compile_result)
+                        self.helpers.remember(path)
+                if cancel.is_set():
+                    result["status"] = "stopped"
                     return result
                 if p["mode"] == "compile":
                     result["status"] = "compiled"
@@ -282,7 +325,7 @@ h1{font-size:22px}label{display:block;margin:12px 0 6px}textarea,pre{box-sizing:
 textarea{min-height:80px}#source{min-height:220px}pre{min-height:44px;white-space:pre-wrap;overflow-wrap:anywhere}button{padding:9px 16px;margin:12px 8px 0 0}#status{font-weight:600}
 </style><h1>Intercaller · local IDE</h1>
 <p>Isolated INTERCAL · optional synthetic identity · no live providers</p>
-<label><input type="checkbox" id="auto"> Compile on edit (250 ms debounce)</label>
+<label><input type="checkbox" id="auto"> Compile on edit (120 ms synthetic / 250 ms plain)</label>
 <label for="profile">Bindings</label><select id="profile"><option value="plain">Plain INTERCAL</option><option value="synthetic">Autoload synthetic extensions</option></select>
 <button id="demo">Load identity example</button>
 <label for="source">Source</label><textarea id="source" spellcheck="false">STARTER</textarea>
@@ -306,7 +349,7 @@ function edited(){
  clearPending();
  if(active && active.mode==="compile")post("/stop",{id:active.id}).catch(()=>{});
  if(el("auto").checked && el("source").value.trim()){
-   timer=setTimeout(()=>{timer=null;pending=true;drain();},250);
+   timer=setTimeout(()=>{timer=null;pending=true;drain();},el("profile").value==="synthetic"?120:250);
  }
 }
 function drain(){
@@ -331,7 +374,7 @@ async function start(mode, automatic=false){
  try {
    const r=await post("/job",{id,mode,source:el("source").value,stdin:el("stdin").value,profile:el("profile").value});
    if(rev!==revision)return;
-   el("status").textContent=r.status+(r.compile?" · compile "+r.compile.elapsed_ms+" ms":"")+(r.run?" · run "+r.run.elapsed_ms+" ms":"")+(r.bindings?.length?" · bindings "+r.bindings.join(", "):"");
+   el("status").textContent=r.status+(r.compile?" · compile "+r.compile.elapsed_ms+" ms":"")+(r.run?" · run "+r.run.elapsed_ms+" ms":"")+(r.bindings?.length?" · bindings "+r.bindings.join(", "):"")+(r.artifact_cache_hit?" · reused executable":"");
    if(r.compile)el("diagnostics").textContent=r.compile.stdout+r.compile.stderr;
    if(r.run){el("stdout").textContent=r.run.stdout;el("stderr").textContent=r.run.stderr;}
    el("status").dataset.feedbackMs=(performance.now()-(automatic?editAt:started)).toFixed(2);
