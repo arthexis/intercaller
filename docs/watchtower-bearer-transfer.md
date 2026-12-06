@@ -10,7 +10,7 @@ process recording or a compromised host.
 
 ## Synthetic validation (no real issuer)
 
-On the authorized node from a reviewed exact checkout (example identifiers below are illustrative; the current wrapper still enforces its fixed local policy):
+On the authorized node from a reviewed exact checkout (example identifiers below are illustrative; real operations require a separately provisioned administrator-owned policy):
 
     /usr/bin/python3 -B -m unittest discover -s tests -p test_watchtower_bearer_transfer.py -v
     /usr/bin/python3 -B watchtower_bearer_transfer.py --synthetic-ssh
@@ -45,7 +45,7 @@ The test does not authorize or perform real issuance.
    conservative safe_until (start + 86400 s) before encryption. This is a
    conservative usable-until estimate from the Watchtower clock, not a
    queried registry expiry. Keep both hosts time-synchronized.
-5. Encrypt with RSA-OAEP SHA-256/MGF1 SHA-256, decrypt in memory at 001,
+5. Encrypt with RSA-OAEP SHA-256/MGF1 SHA-256, decrypt in memory on the authorized local host,
    validate the bearer format and key ID, store using existing atomic
    credential_store.store. Verify regular owner-only 0600 file. Persist
    local stored receipt after file fsync. Remote issued means issuance
@@ -58,12 +58,23 @@ The test does not authorize or perform real issuance.
    subprocesses. Never treat ordinary sudo I/O audit as proof of host
    confidentiality.
 
+## Local authorization policy
+
+Real status and issuance fail closed unless the administrator has separately
+provisioned /etc/intercaller/p4d-policy.json with exactly the approved uid
+(positive integer), absolute home and hostname. The file and ancestors must
+be root-owned and not writable by group or others; symlinks, duplicate keys,
+unknown fields and identity mismatches are rejected. No CLI/environment
+override is provided. The receipt directory remains fixed relative to the
+approved home. The policy is not installed by this repository or its tests.
+Pinned SSH, remote issuer, scope, lifetime and receipt checks remain fixed.
+
 ## Real issuance gate — not authorized by this implementation
 
 Only after synthetic tests, review/green CI, explicit operator confirmation
 that no previous dedicated P4d bearer is outstanding (or previous issuance
 is reconciled and revoked), and separate authorization for one 24h gway:read
-bearer, run the following on 001 as arthe from the reviewed checkout:
+bearer, run the following on the authorized local host as the approved account from the reviewed checkout:
 
     /usr/bin/python3 -B watchtower_bearer_transfer.py --status
 

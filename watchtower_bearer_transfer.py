@@ -29,7 +29,7 @@ import time
 SCOPE = "gway:read"
 LIFETIME = 86400
 APPROVAL = "P4D-ONE-24H-READ-NO-PRIOR-BEARER"
-LOCAL = Path("/home/example/.config/intercaller/private")
+POLICY = Path("/etc/intercaller/p4d-policy.json")
 REMOTE = Path("/var/lib/intercaller-p4d")
 DEST = "watchtower-read.bearer"
 RECEIPT = "p4d-issuance.json"
@@ -52,6 +52,39 @@ MOCK = ["/usr/bin/python3", "-I", "-B", "-c",
 def require(ok):
     if not ok:
         raise ValueError("transfer validation failed")
+
+
+def authorized_local_path():
+    """Load explicit administrator-owned policy; no caller override or default."""
+    for parent in reversed(POLICY.parents):
+        st = parent.lstat()
+        require(stat.S_ISDIR(st.st_mode) and st.st_uid == 0 and not st.st_mode & 0o022)
+    fd = os.open(POLICY, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, "rb") as stream:
+        st = os.fstat(fd)
+        require(stat.S_ISREG(st.st_mode) and st.st_uid == 0 and
+                stat.S_IMODE(st.st_mode) in (0o644, 0o640, 0o444) and st.st_nlink == 1)
+        data = stream.read(4097)
+    require(len(data) <= 4096)
+    def unique(pairs):
+        result = {}
+        for key, value in pairs:
+            require(key not in result)
+            result[key] = value
+        return result
+    policy = json.loads(data, object_pairs_hook=unique)
+    return validate_local_policy(policy, os.getuid(), Path.home(), socket.gethostname())
+
+
+def validate_local_policy(policy, uid, home, hostname):
+    require(type(policy) is dict and set(policy) == {"uid", "home", "hostname"})
+    require(type(policy["uid"]) is int and policy["uid"] > 0 and policy["uid"] == uid)
+    require(type(policy["home"]) is str and Path(policy["home"]).is_absolute()
+            and str(home) == policy["home"] and ".." not in home.parts)
+    require(type(policy["hostname"]) is str and
+            re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9.-]{0,252}", policy["hostname"])
+            and policy["hostname"] == hostname)
+    return home / ".config/intercaller/private"
 
 
 def private_dir(path):
@@ -357,11 +390,10 @@ def main():
                 require(destination_state(path) == "private_regular")
                 result = {"synthetic": "passed", "duplicate_remote": "denied", "stored": True}
         else:
-            require(os.getuid() == 1000 and Path.home() == Path("/home/arthe")
-                    and socket.gethostname() == "example-node")
+            local_path = authorized_local_path()
             if a.status:
-                local = read_receipt(LOCAL) if real_dir(LOCAL) else None
-                dest = destination_state(LOCAL) if real_dir(LOCAL) else "absent"
+                local = read_receipt(local_path) if real_dir(local_path) else None
+                dest = destination_state(local_path) if real_dir(local_path) else "absent"
                 response = remote_request("status", secrets.token_hex(16))
                 require(type(response) is dict and set(response) == {"receipt"})
                 remote = validate_receipt(response["receipt"]) if response["receipt"] is not None else None
@@ -371,8 +403,8 @@ def main():
                 require(a.issue_real == APPROVAL)
                 # An existing remote receipt is an independent stop condition.
                 require(remote_request("status", secrets.token_hex(16)) == {"receipt": None})
-                real_dir(LOCAL, create=True)
-                result = receive(LOCAL, "real", secrets.token_hex(16))
+                real_dir(local_path, create=True)
+                result = receive(local_path, "real", secrets.token_hex(16))
         print(json.dumps(result, sort_keys=True))
     except Exception as e:
         # Never print exceptions containing command, captured output or secret.

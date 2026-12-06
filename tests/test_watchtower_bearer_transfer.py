@@ -3,7 +3,7 @@ from pathlib import Path
 import secrets
 import tempfile
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import watchtower_bearer_transfer as t
 
@@ -22,6 +22,47 @@ class ProtectedTransferTests(unittest.TestCase):
     def exchange(self, operation, attempt, public):
         self.assertEqual(operation, "synthetic")
         return t.remote_issue(self.remote, attempt, "synthetic", public, issuer=self.issuer)
+
+    def test_local_policy_exact_identity(self):
+        p = {"uid": 1234, "home": "/home/example", "hostname": "example-node"}
+        home = Path("/home/example")
+        self.assertEqual(t.validate_local_policy(p, 1234, home, "example-node"),
+                         home / ".config/intercaller/private")
+        for bad in ({}, dict(p, uid=True), dict(p, uid=0), dict(p, uid=1235),
+                    dict(p, home="/home/other"), dict(p, hostname="other-node"),
+                    dict(p, destination="/tmp/other"), dict(p, home="relative")):
+            with self.assertRaises(ValueError):
+                t.validate_local_policy(bad, 1234, home, "example-node")
+
+    def test_policy_file_fail_closed(self):
+        from types import SimpleNamespace
+        import io, stat
+        meta = SimpleNamespace(st_mode=stat.S_IFREG | 0o644, st_uid=0, st_nlink=1)
+        directory = SimpleNamespace(st_mode=stat.S_IFDIR | 0o755, st_uid=0)
+        payload = b'{"uid":1234,"home":"/home/example","hostname":"example-node"}'
+        def check(data, file_meta=meta, parent_meta=directory):
+            with patch.object(Path, "lstat", return_value=parent_meta), \
+                 patch.object(t.os, "open", return_value=42), \
+                 patch.object(t.os, "fdopen", return_value=io.BytesIO(data)), \
+                 patch.object(t.os, "fstat", return_value=file_meta), \
+                 patch.object(t.os, "getuid", return_value=1234), \
+                 patch.object(Path, "home", return_value=Path("/home/example")), \
+                 patch.object(t.socket, "gethostname", return_value="example-node"):
+                return t.authorized_local_path()
+        self.assertEqual(check(payload), Path("/home/example/.config/intercaller/private"))
+        for data in (payload + b" " * 4096, b'{"uid":1234,"uid":1234,"home":"/home/example","hostname":"example-node"}'):
+            with self.assertRaises(ValueError):
+                check(data)
+        for file_meta in (SimpleNamespace(st_mode=stat.S_IFREG | 0o666, st_uid=0, st_nlink=1),
+                          SimpleNamespace(st_mode=stat.S_IFREG | 0o644, st_uid=1234, st_nlink=1),
+                          SimpleNamespace(st_mode=stat.S_IFREG | 0o644, st_uid=0, st_nlink=2)):
+            with self.assertRaises(ValueError):
+                check(payload, file_meta)
+        with self.assertRaises(ValueError):
+            check(payload, parent_meta=SimpleNamespace(st_mode=stat.S_IFDIR | 0o777, st_uid=0))
+        with patch.object(Path, "lstat", return_value=directory), patch.object(t.os, "open", side_effect=FileNotFoundError):
+            with self.assertRaises(FileNotFoundError):
+                t.authorized_local_path()
 
     def test_success_and_single_attempt(self):
         r = t.receive(self.local, "synthetic", self.attempt, exchange=self.exchange)
