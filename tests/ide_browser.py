@@ -240,12 +240,17 @@ async def benchmark(page, compiler, cold, warm):
 
 async def run(args):
     with browser(args.browser) as ws:
-        async with websockets.connect(ws,max_size=2**20,open_timeout=5,close_timeout=1) as conn:
+        # Bound the handshake independently of websockets version: Ubuntu
+        # 22.04 ships 9.x, which doesn't support the open_timeout keyword.
+        conn = await asyncio.wait_for(websockets.connect(ws,max_size=2**20,close_timeout=1),timeout=5)
+        try:
             page=Page(conn)
             if args.benchmark:
                 await benchmark(page,args.compiler,args.cold,args.warm)
             else:
                 await acceptance(page,args.compiler)
+        finally:
+            await asyncio.wait_for(conn.close(),timeout=5)
 
 
 def main():
