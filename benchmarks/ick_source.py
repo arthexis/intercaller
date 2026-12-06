@@ -85,7 +85,7 @@ def source(case, n, extension=False, batches=1):
     elif case == "dispatch":
         emit("DO .11 <- #0", "DO .8 <- #0", "DO .9 <- #99", "DO .10 <- #99")
         def body():
-            emit("DO .1 <- #42", f"DO ({15800 if extension else 20001}) NEXT")
+            emit("DO .1 <- #42", f"DO ({4800 if extension else 20001}) NEXT")
             op(".11", ".8", 1009, ".11")
         loop(body)
         emit("DO READ OUT .11 + .9 + .10", "DO GIVE UP")

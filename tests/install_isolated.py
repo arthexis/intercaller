@@ -61,7 +61,7 @@ with tempfile.TemporaryDirectory(prefix="intercaller-install-test-") as d:
     lock=json.loads((base/"lock.json").read_text())
     import hashlib
     endpoint_sha=hashlib.sha256(json.dumps(endpoint,sort_keys=True,separators=(",",":"),ensure_ascii=True).encode("ascii")).hexdigest()
-    lock["functions"].append({"name":"project","label":16080,"argument":{"register":":1","min":1,"max":4294967295},
+    lock["functions"].append({"name":"project","label":4980,"argument":{"register":":1","min":1,"max":4294967295},
         "result":":8","permission":"read","transport":{"type":"mcp-resource","operation":"uint32",
         "endpoint_sha256":endpoint_sha,"pointer":"/structuredContent/value"}})
     (base/"lock.json").write_text(json.dumps(lock))
@@ -71,9 +71,9 @@ with tempfile.TemporaryDirectory(prefix="intercaller-install-test-") as d:
 DO :8 <- #0
 PLEASE DO .9 <- #99
 DO .10 <- #99
-DO (16000) NEXT
+DO (4900) NEXT
 DO :1 <- :8
-PLEASE DO (16080) NEXT
+PLEASE DO (4980) NEXT
 DO READ OUT :8 + .9
 DO GIVE UP
 """)

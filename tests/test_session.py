@@ -70,7 +70,7 @@ class SessionTests(unittest.TestCase):
 
     def test_revocation_and_descriptor_drift(self):
         _,h,_=self.call(0)
-        del self.grants["15114"]
+        del self.grants["4114"]
         self.write_policy()
         self.assertEqual(self.call(4,h),(ic.DENIED,0,0))
         f=copy.deepcopy(self.functions[2])

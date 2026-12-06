@@ -4,7 +4,7 @@
   "functions": [
     {
       "name": "available",
-      "label": 15100,
+      "label": 4100,
       "argument": {
         "register": ".1",
         "min": 0,
@@ -22,7 +22,7 @@
     },
     {
       "name": "active_count",
-      "label": 15101,
+      "label": 4101,
       "argument": {
         "register": ".1",
         "min": 0,
@@ -40,7 +40,7 @@
     },
     {
       "name": "capacity",
-      "label": 15102,
+      "label": 4102,
       "argument": {
         "register": ".1",
         "min": 0,
@@ -58,7 +58,7 @@
     },
     {
       "name": "nominal_free",
-      "label": 15103,
+      "label": 4103,
       "argument": {
         "register": ".1",
         "min": 0,

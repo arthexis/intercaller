@@ -14,7 +14,10 @@ from pathlib import Path
 
 NAME = re.compile(r"[a-z][a-z0-9_-]{0,47}\Z")
 REGISTER = re.compile(r"[.:][1-8]\Z")
-RANGES = {"lcd-sound": (15000, 15099), "agentops": (15100, 15199), "demo": (15800, 15899), "mcp": (16000, 16099)}
+EXTENSION_RANGE = (4000, 4999)
+MCP_TOOL_RANGE = (4900, 4979)
+MCP_RESOURCE_RANGE = (4980, 4999)
+RANGES = {"lcd-sound": (4000, 4099), "agentops": (4100, 4199), "demo": (4800, 4899), "mcp": (4900, 4999)}
 OK, INVALID, DENIED, UNAVAILABLE, TIMEOUT, FAILED = range(6)
 MAX_OUTPUT = 4096
 SOUNDS = frozenset(('attention','busy','critical','email','error','noise','notice','ok','undervoltage','warning'))
@@ -104,7 +107,7 @@ def validate_mcp(f, provider):
             and f["result"] == ":8" and f["argument"]["min"] >= 1, "MCP ABI requires :1/:8")
     if t["type"] in ("mcp-stdio","mcp-http"):
         exact(t, ("type","endpoint","contract","presets"))
-        require(16000 <= f["label"] <= 16079, "invalid MCP tool label")
+        require(MCP_TOOL_RANGE[0] <= f["label"] <= MCP_TOOL_RANGE[1], "invalid MCP tool label")
         validate_endpoint(t["endpoint"])
         require(("url" in t["endpoint"]) == (t["type"] == "mcp-http"), "MCP transport mismatch")
         require(canonical(contract(t["contract"])) == canonical(t["contract"]), "invalid locked contract")
@@ -116,7 +119,7 @@ def validate_mcp(f, provider):
                     and f["argument"]["min"] <= int(key) <= f["argument"]["max"], "invalid preset ID")
             validate_args(t["contract"]["inputSchema"],args)
     else:
-        require(16080 <= f["label"] <= 16099 and f["permission"] == "read", "invalid MCP resource label")
+        require(MCP_RESOURCE_RANGE[0] <= f["label"] <= MCP_RESOURCE_RANGE[1] and f["permission"] == "read", "invalid MCP resource label")
         if t.get("operation") == "release":
             exact(t,("type","operation"))
         else:

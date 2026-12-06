@@ -4,7 +4,7 @@
   "functions": [
     {
       "name": "identity",
-      "label": 15800,
+      "label": 4800,
       "argument": {
         "register": ".1",
         "min": 1,

@@ -4,7 +4,7 @@
   "functions": [
     {
       "name": "task_status",
-      "label": 15104,
+      "label": 4104,
       "argument": {
         "register": ".1",
         "min": 1,
@@ -24,7 +24,7 @@
     },
     {
       "name": "task_wait",
-      "label": 15105,
+      "label": 4105,
       "argument": {
         "register": ".1",
         "min": 1,
