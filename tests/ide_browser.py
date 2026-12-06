@@ -75,7 +75,7 @@ def browser(executable):
             env={"PATH":"/usr/bin:/bin","HOME":tmp,"LANG":"C","XDG_CONFIG_HOME":tmp})
         try:
             port_file = Path(tmp)/"DevToolsActivePort"
-            deadline = time.monotonic()+12
+            deadline = time.monotonic()+30
             while not port_file.exists():
                 if proc.poll() is not None or time.monotonic()>deadline:
                     raise RuntimeError("Chromium could not start with its normal sandbox")
@@ -258,7 +258,8 @@ async def run(args):
         try:
             page=Page(conn)
             if args.benchmark:
-                await benchmark(page,args.compiler,args.cold,args.warm,args.profile)
+                for profile in (("plain","synthetic") if args.profile=="all" else (args.profile,)):
+                    await benchmark(page,args.compiler,args.cold,args.warm,profile)
             else:
                 await acceptance(page,args.compiler)
         finally:
@@ -270,7 +271,7 @@ def main():
     p.add_argument("--compiler",required=True)
     p.add_argument("--browser",default=shutil.which("chromium"))
     p.add_argument("--benchmark",action="store_true")
-    p.add_argument("--profile",choices=("plain","synthetic"),default="plain")
+    p.add_argument("--profile",choices=("plain","synthetic","all"),default="plain")
     p.add_argument("--cold",type=int,default=3)
     p.add_argument("--warm",type=int,default=5)
     args=p.parse_args()

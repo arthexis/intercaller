@@ -127,18 +127,16 @@ jobs:
           compiler=/usr/bin/ick
           browser=$(command -v google-chrome || command -v chromium)
           /usr/bin/python3 tests/ide_backend_benchmark.py --compiler "$compiler" --cold 3 --warm 5 > ide-backend.json
-          "$RUNNER_TEMP/ide-venv/bin/python" tests/ide_browser.py --compiler "$compiler" --browser "$browser" --benchmark --cold 3 --warm 5 > ide-browser.json
+          "$RUNNER_TEMP/ide-venv/bin/python" tests/ide_browser.py --compiler "$compiler" --browser "$browser" --profile all --benchmark --cold 3 --warm 5 > ide-browser.jsonl
           /usr/bin/python3 tests/ide_backend_benchmark.py --compiler "$compiler" --profile synthetic --cold 3 --warm 5 > ide-backend-synthetic.json
-          "$RUNNER_TEMP/ide-venv/bin/python" tests/ide_browser.py --compiler "$compiler" --profile synthetic --benchmark --cold 3 --warm 5 > ide-browser-synthetic.json
-          cat ide-backend.json ide-browser.json ide-backend-synthetic.json ide-browser-synthetic.json
+          cat ide-backend.json ide-browser.jsonl ide-backend-synthetic.json
       - uses: actions/upload-artifact@v4
         with:
           name: local-ide-latency
           path: |
             ide-backend.json
-            ide-browser.json
+            ide-browser.jsonl
             ide-backend-synthetic.json
-            ide-browser-synthetic.json
   autoload-arm64:
     runs-on: ubuntu-22.04-arm
     timeout-minutes: 8
