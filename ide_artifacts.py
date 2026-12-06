@@ -1,14 +1,14 @@
-"""Session-local exact-source executable cache for isolated synthetic jobs."""
+"""Session-local exact-source executable cache for native synthetic jobs."""
 import hashlib
 import re
 from pathlib import Path
 
 MAX_ARTIFACT = 4 * 1024 * 1024
 
-def toolchain_stamp(mounts):
-    if not mounts:
+def toolchain_stamp(root):
+    if root is None:
         return None
-    root = Path(mounts[1])
+    root = Path(root)
     paths = [root / "bin/ick", root / "usr/bin/ick", Path("/usr/bin/gcc")]
     for directory in ("usr/include/ick-0.29", "usr/lib", "usr/share/ick-0.29"):
         paths.extend(p for p in (root / directory).rglob("*") if p.is_file())
@@ -19,15 +19,15 @@ def toolchain_stamp(mounts):
                             st.st_size, st.st_mtime_ns, st.st_ctime_ns)).encode())
     return digest.digest()
 
-def synthetic_compile_command(path, binding):
+def synthetic_compile_command(path, binding, root):
     """Use fixed flags with the documented rootless toolchain layout."""
     wrapper = path / "interactive-cc"
-    wrapper.write_text(FAST_DRIVER, encoding="ascii")
+    wrapper.write_text(FAST_DRIVER.replace("@TOOLCHAIN@", str(root)), encoding="ascii")
     wrapper.chmod(0o700)
-    return ["/usr/bin/env", "ICKINCLUDEDIR=/toolchain/usr/include/ick-0.29",
-            "ICKLIBDIR=/toolchain/usr/lib", "ICKSYSDIR=/toolchain/usr/share/ick-0.29",
-            "ICKCSKELDIR=/toolchain/usr/share/ick-0.29", "CC=/work/interactive-cc",
-            "/toolchain/usr/bin/ick", "-b", "-e", "program.i", binding]
+    return ["/usr/bin/env", "ICKINCLUDEDIR="+str(root / "usr/include/ick-0.29"),
+            "ICKLIBDIR="+str(root / "usr/lib"), "ICKSYSDIR="+str(root / "usr/share/ick-0.29"),
+            "ICKCSKELDIR="+str(root / "usr/share/ick-0.29"), "CC=./interactive-cc",
+            str(root / "usr/bin/ick"), "-b", "-e", "program.i", binding]
 
 class ArtifactCache:
     def __init__(self):
@@ -56,9 +56,11 @@ class ArtifactCache:
 # command shapes retain the full GCC path.
 FAST_DRIVER = r"""#!/bin/sh
 set -eu
-if [ "$*" = "-L/toolchain/usr/lib -L/toolchain/usr/bin -L/toolchain/usr/bin/../lib -O2 -o program -Wl,-z,muldefs -DICK_HAVE_STDINT_H=1 -x c --std=c89 /tmp/ickectmp.c program.cio bindings.cio -lickec" ]; then
+case "$*" in
+"-L@TOOLCHAIN@/usr/lib -L@TOOLCHAIN@/usr/bin -L@TOOLCHAIN@/usr/bin/../lib -O2 -o program -Wl,-z,muldefs -DICK_HAVE_STDINT_H=1 -x c --std=c89 "ickectmp??????" program.cio bindings.cio -lickec")
+  dispatcher=${12}
   for name in dispatch binding; do
-    case "$name" in dispatch) src=/tmp/ickectmp.c;; binding) src=bindings.cio;; esac
+    case "$name" in dispatch) src="$dispatcher";; binding) src=bindings.cio;; esac
     hash=$(sha256sum "$src" | cut -d ' ' -f 1)
     if [ -f "$name.key" ] && [ -f "$name.o" ] && [ "$(cat "$name.key")" = "$hash" ]; then
       printf '%s\n' "$name" >> helper-hits
@@ -67,15 +69,16 @@ if [ "$*" = "-L/toolchain/usr/lib -L/toolchain/usr/bin -L/toolchain/usr/bin/../l
       printf '%s' "$hash" > "$name.key"
     fi
   done
-  exec /usr/bin/gcc -L/toolchain/usr/lib -L/toolchain/usr/bin -L/toolchain/usr/bin/../lib -O0 -pipe -o program -Wl,-z,muldefs -DICK_HAVE_STDINT_H=1 --std=c89 dispatch.o -x c program.cio -x none binding.o -lickec
-fi
+  exec /usr/bin/gcc -L@TOOLCHAIN@/usr/lib -L@TOOLCHAIN@/usr/bin -L@TOOLCHAIN@/usr/bin/../lib -O0 -pipe -o program -Wl,-z,muldefs -DICK_HAVE_STDINT_H=1 --std=c89 dispatch.o -x c program.cio -x none binding.o -lickec
+;;
+esac
 exec /usr/bin/gcc "$@" -O0 -pipe
 """
 
 MAX_HELPER = 256 * 1024
 
 class HelperCache:
-    """Two bounded compiler-produced objects, matched by hash inside sandbox."""
+    """Two bounded compiler-produced objects, matched by exact input hash."""
     def __init__(self):
         self.clear()
 

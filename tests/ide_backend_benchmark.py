@@ -54,7 +54,7 @@ def benchmark(compiler,cold,warm,profile="plain"):
             runner.preflight()
             measure(runner,"compile",profile)
             result["same_source_run"]={"warm":stats([measure(runner,"run",profile,
-                 expected_hit=True if runner.mounts else None) for _ in range(warm)])}
+                 expected_hit=True if runner.toolchain else None) for _ in range(warm)])}
         finally:
             runner.close()
     return {"profile":profile,"backend_only":result,"definition":"fresh Runner cold, OS cache unchanged; job start to diagnostics/completed output; excludes HTTP and debounce; synthetic warm compile/run use distinct edits; same_source_run separate"}

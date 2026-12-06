@@ -16,13 +16,13 @@ def sample(runner,n,opt):
     with tempfile.TemporaryDirectory() as tmp:
         path=Path(tmp)
         (path/"program.i").write_text(ide.DEMO_SOURCE.replace("#42",f"#{40+n}"))
-        prefix=ide.sandbox_prefix(tmp,runner.mounts)
+        prefix=ide.native_prefix(tmp)
         cancel=threading.Event()
         def run(args):
             result=ide.bounded(prefix+args,cancel,12)
             assert result["status"]=="finished" and result["exit_code"]==0,result
             return result
-        probe=run([runner.ick,"--syntax-metadata","program.i"])
+        probe=run([runner.ick,"--syntax-metadata-private","program.i"])
         start=time.monotonic()
         f,g=ide.autoload.synthetic_registry(ide.DEMO_DIR/"identity.json",
             ide.DEMO_DIR/"identity-lock.json",ide.DEMO_DIR/"identity-policy.json")
@@ -32,7 +32,7 @@ def sample(runner,n,opt):
         err,binding,hit=runner.binding_cache.prepare(path,cancel,prefix,selected,g)
         assert err is None
         bind=(time.monotonic()-start)*1000
-        command=synthetic_compile_command(path,binding)
+        command=synthetic_compile_command(path,binding,runner.toolchain)
         (path/"interactive-cc").write_text('''#!/bin/sh
 if [ "$1" = "--std=c89" ]; then phase=preprocess; else phase=build; fi
 start=$(date +%s%N)
@@ -51,7 +51,7 @@ exit "$rc"
         assert len(cc1)==4,stderr
         link=sum((float(u)+float(s))*1000 for k,u,s in cpu if k=="collect2")
         assembler=sum((float(u)+float(s))*1000 for k,u,s in cpu if k=="as")
-        execution=run(["/work/program","+wimpmode"])
+        execution=run(["./program","+wimpmode"])
         assert execution["stdout"]==f"{40+n}\n0\n0\n",execution
         return dict(parser=probe["elapsed_ms"],resolver=resolver,binding=bind,
             preprocess_wall=wall["preprocess"],c_compile_cpu=sum(cc1[1:]),
@@ -61,7 +61,7 @@ exit "$rc"
 def profile(compiler,repeats):
     runner=ide.Runner(compiler)
     runner.preflight()
-    if not runner.mounts:
+    if not runner.toolchain:
         raise ValueError("Native metadata fixture required")
     samples={"O2":[],"O0":[]}
     try:
