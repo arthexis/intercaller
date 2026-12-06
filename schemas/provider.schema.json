@@ -620,6 +620,16 @@
                           "object",
                           "null"
                         ]
+                      },
+                      "annotations": {
+                        "type": "object"
+                      },
+                      "securitySchemes": {
+                        "type": "array",
+                        "maxItems": 16,
+                        "items": {
+                          "type": "object"
+                        }
                       }
                     }
                   },
@@ -670,7 +680,8 @@
                       "uint32",
                       "type",
                       "length",
-                      "subtree"
+                      "subtree",
+                      "parse_json"
                     ]
                   },
                   "endpoint_sha256": {
@@ -720,7 +731,8 @@
                       "protocol": {
                         "enum": [
                           "2025-11-25",
-                          "2026-07-28"
+                          "2026-07-28",
+                          "2025-03-26"
                         ]
                       },
                       "credential_file": {
@@ -755,6 +767,16 @@
                           "object",
                           "null"
                         ]
+                      },
+                      "annotations": {
+                        "type": "object"
+                      },
+                      "securitySchemes": {
+                        "type": "array",
+                        "maxItems": 16,
+                        "items": {
+                          "type": "object"
+                        }
                       }
                     }
                   },

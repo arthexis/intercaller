@@ -17,12 +17,15 @@ VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 MAX_LINE = 65536
 MAX_BYTES = 262144
 MAX_PAGES = 16
-MAX_TOOLS = 128
+MAX_TOOLS = 512
 MAX_MESSAGES = 128
 TOOL_MIN, TOOL_MAX = 16000, 16079
 DIALECT = "https://json-schema.org/draft/2020-12/schema"
 
 class ProtocolError(ValueError):
+    pass
+
+class AuthorizationError(ProtocolError):
     pass
 
 def check(condition, message):
@@ -172,7 +175,7 @@ class Client:
             check(type(caps) is dict and type(caps.get("tools")) is dict,"tools capability missing")
             self.version="2026-07-28"
             return
-        result = self.request("initialize",{"protocolVersion":VERSIONS[0],
+        result = self.request("initialize",{"protocolVersion":self.transport.endpoint.get("protocol",VERSIONS[0]),
             "capabilities":{},"clientInfo":{"name":"intercaller","version":"0.1"}})
         self.version = result.get("protocolVersion")
         check(self.version in VERSIONS, "unsupported protocol version")
@@ -262,9 +265,32 @@ class EndpointPool:
             client.transport.close()
         self.sessions.clear()
 
+def bounded_pattern(pattern):
+    """Conservative anchored ASCII regex subset; no groups, alternatives or unbounded repetition."""
+    check(type(pattern) is str and len(pattern)<=256 and pattern.isascii()
+          and pattern.startswith("^") and pattern.endswith("$"), "unsupported pattern")
+    body=pattern[1:-1]
+    token=re.compile(r"(?:\[[A-Za-z0-9_-]+\]|\\d|[A-Za-z0-9_:/ -])(?:\{([0-9]{1,4})(?:,([0-9]{1,4}))?\})?")
+    pos=width=variable=0
+    while pos<len(body):
+        m=token.match(body,pos)
+        check(m is not None,"unsupported pattern atom")
+        low=int(m.group(1) or 1)
+        high=int(m.group(2) or low)
+        check(0<=low<=high<=4096,"unsupported pattern bound")
+        variable+=int(low!=high)
+        width+=high
+        check(variable<=1 and width<=4096,"pattern complexity limit")
+        pos=m.end()
+    check(pos>0,"empty pattern")
+    try:
+        re.compile(pattern)
+    except re.error as exc:
+        raise ProtocolError("invalid pattern") from exc
+
 def validator(schema):
     # No external schema fetches, even from untrusted server descriptors.
-    from jsonschema import Draft202012Validator
+    from jsonschema import Draft202012Validator, validators, ValidationError
     check(type(schema) is dict and schema.get("type") == "object", "object schema required")
     check(schema.get("$schema",DIALECT) == DIALECT, "unsupported schema dialect")
     def walk(node, depth=0):
@@ -276,8 +302,10 @@ def validator(schema):
                     raise ProtocolError("schema references not supported")
                 if key in ("$schema","$id","$anchor","$dynamicAnchor"):
                     check(key == "$schema" and value == DIALECT,"unsupported schema scope")
-                if key in ("pattern","patternProperties"):
-                    raise ProtocolError("regex schema constraints not supported")
+                if key == "pattern":
+                    bounded_pattern(value)
+                if key == "patternProperties":
+                    raise ProtocolError("patternProperties not supported")
                 walk(value,depth+1)
         elif type(node) is list:
             for value in node:
@@ -288,7 +316,10 @@ def validator(schema):
         Draft202012Validator.check_schema(schema)
     except Exception as exc:
         raise ProtocolError("invalid JSON Schema") from exc
-    return Draft202012Validator(schema)
+    def pattern_ascii(validator, pattern, instance, schema):
+        if type(instance) is str and re.search(pattern,instance,re.ASCII) is None:
+            yield ValidationError("string does not match bounded pattern")
+    return validators.extend(Draft202012Validator,{"pattern":pattern_ascii})(schema)
 
 def contract(tool):
     check(type(tool) is dict and type(tool.get("name")) is str
@@ -298,7 +329,29 @@ def contract(tool):
     output_schema = tool.get("outputSchema")
     if output_schema is not None:
         validator(output_schema)
-    return {"name":tool["name"],"inputSchema":input_schema,"outputSchema":output_schema}
+    result={"name":tool["name"],"inputSchema":input_schema,"outputSchema":output_schema}
+    # Lock server-declared authorization and intent metadata when present;
+    # never infer a grant from it. Scope strings are opaque to this client.
+    if "annotations" in tool:
+        check(type(tool["annotations"]) is dict,"invalid tool annotations")
+        result["annotations"]=tool["annotations"]
+    meta=tool.get("_meta",{})
+    check(type(meta) is dict,"invalid tool metadata")
+    if "securitySchemes" in tool or "securitySchemes" in meta:
+        schemes=tool.get("securitySchemes",meta.get("securitySchemes"))
+        check(type(schemes) is list and len(schemes)<=16 and all(type(x) is dict for x in schemes),
+              "invalid security schemes")
+        check("securitySchemes" not in meta or ic.canonical(meta["securitySchemes"])==ic.canonical(schemes),
+              "conflicting security declarations")
+        result["securitySchemes"]=schemes
+    check(len(ic.canonical(result))<=40000,"tool contract size limit")
+    return result
+
+def check_permission(c,permission):
+    if permission=="read" and ("annotations" in c or "securitySchemes" in c):
+        hints=c.get("annotations",{})
+        check(hints.get("readOnlyHint") is True and hints.get("destructiveHint") is not True,
+              "read grant requires explicit non-destructive read-only hint")
 
 def validate_args(schema, arguments):
     check(type(arguments) is dict,"arguments must be an object")
@@ -341,6 +394,8 @@ def invoke(t, value, table, pool=None):
         table.replace(handle,"mcp_result",{"result":result,"tool":name,
             "endpoint":ic.fingerprint(t["endpoint"])})
         return ic.OK,handle,0
+    except AuthorizationError:
+        status = ic.DENIED
     except TimeoutError:
         status = ic.TIMEOUT
     except OSError:
@@ -374,7 +429,11 @@ def helper(t, value, table):
     if op == "length":
         check(type(data) in (str,list,dict),"length requires collection or string")
         return ic.OK,len(data),0
-    if op == "subtree":
+    if op == "parse_json":
+        check(type(data) is str and len(data.encode("utf-8"))<=65536,"expected bounded JSON text")
+        data=ic.parse(data)
+        check(type(data) in (dict,list),"expected JSON object or array")
+    if op in ("subtree","parse_json"):
         return ic.OK,table.add("mcp_result",{"result":data,"tool":entry["tool"],"endpoint":entry["endpoint"]}),0
     if type(data) is bool:
         data = int(data)
@@ -407,6 +466,7 @@ def lock(endpoint, selection, previous=None):
         ic.exact(selected,("permission","presets"))
         check(selected["permission"] in ("read","execute"),"permission must be reviewed")
         c = contract(tools[name])
+        check_permission(c,selected["permission"])
         if name in old:
             label = old[name]["label"]
             check(ic.canonical(old[name]["transport"]["contract"]) == ic.canonical(c),"locked schema drift")

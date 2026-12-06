@@ -1,0 +1,18 @@
+{
+  "agentops__status": {
+    "permission": "read",
+    "presets": {
+      "1": {
+        "node": "example-node"
+      }
+    }
+  },
+  "odoo__crm_stage_list": {
+    "permission": "read",
+    "presets": {
+      "1": {
+        "limit": 1
+      }
+    }
+  }
+}

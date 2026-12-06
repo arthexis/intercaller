@@ -1,0 +1,6 @@
+{
+  "url": "https://example.invalid/mcp",
+  "protocol": "2026-07-28",
+  "timeout_ms": 5000,
+  "credential_file": "/REVIEW_REQUIRED/private/watchtower-read.bearer"
+}

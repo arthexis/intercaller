@@ -296,3 +296,5 @@ assert len([c for c in calls if c.get("method")=="tools/call"])==1,calls
 PY
 
 /usr/bin/python3 "$root/tests/native_http.py"
+
+/usr/bin/python3 "$root/tests/native_federation.py"

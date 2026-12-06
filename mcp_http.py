@@ -16,7 +16,8 @@ import intercaller as ic
 MODERN = "2026-07-28"
 LEGACY = "2025-11-25"
 MAX_LINE = 65536
-MAX_BYTES = 262144
+MAX_BODY = 262144
+MAX_BYTES = 524288
 
 def check(ok, message):
     if not ok:
@@ -33,7 +34,7 @@ def validate_http(endpoint):
           and "@" not in p.netloc and p.path.startswith("/"), "invalid HTTP endpoint")
     check(p.scheme == "https" or p.hostname in ("127.0.0.1","::1"), "HTTPS required outside loopback")
     check(p.port is None or 1 <= p.port <= 65535, "invalid port")
-    check(endpoint["protocol"] in (LEGACY,MODERN),"unsupported explicit HTTP protocol")
+    check(endpoint["protocol"] in (LEGACY,"2025-03-26",MODERN),"unsupported explicit HTTP protocol")
     check(type(endpoint["timeout_ms"]) is int and 1 <= endpoint["timeout_ms"] <= 5000,"invalid deadline")
     ref=endpoint["credential_file"]
     check(ref is None or (type(ref) is str and len(ref) <= 512 and ref.startswith("/")
@@ -130,7 +131,7 @@ class Http:
 
     def read(self,response, line=False):
         self.remaining()
-        limit=min(MAX_LINE+1 if line else MAX_BYTES+1, MAX_BYTES-self.total+1)
+        limit=min(MAX_LINE+1 if line else MAX_BODY+1, MAX_BYTES-self.total+1)
         check(limit>0,"HTTP output cap")
         data=response.readline(limit) if line else response.read(limit)
         self.total+=len(data)
@@ -201,6 +202,9 @@ class Http:
                 if method=="DELETE":
                     check(response.status in (200,202,204,404,405),"session close rejected")
                     return
+                if response.status in (401,403):
+                    from mcp_stdio import AuthorizationError
+                    raise AuthorizationError("HTTP authorization denied")
                 check(response.status in (200,202),"HTTP request rejected")
                 sid=response.getheader("Mcp-Session-Id")
                 if sid is not None:
@@ -216,7 +220,7 @@ class Http:
                 media=response.getheader("Content-Type","").split(";",1)[0].strip().lower()
                 if media=="application/json":
                     raw=self.read(response)
-                    check(len(raw)<=MAX_LINE,"HTTP frame cap")
+                    check(len(raw)<=MAX_BODY,"HTTP body cap")
                     self.queue.append(ic.parse(raw))
                 elif media=="text/event-stream":
                     self.events(response,obj["id"])

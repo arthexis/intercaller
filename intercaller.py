@@ -98,7 +98,7 @@ def validate_function(f, provider):
     return f
 
 def validate_mcp(f, provider):
-    from mcp_stdio import validate_endpoint, contract, validate_args
+    from mcp_stdio import validate_endpoint, contract, validate_args, check_permission
     t = f["transport"]
     require(provider == "mcp" and f["argument"]["register"] == ":1"
             and f["result"] == ":8" and f["argument"]["min"] >= 1, "MCP ABI requires :1/:8")
@@ -107,7 +107,8 @@ def validate_mcp(f, provider):
         require(16000 <= f["label"] <= 16079, "invalid MCP tool label")
         validate_endpoint(t["endpoint"])
         require(("url" in t["endpoint"]) == (t["type"] == "mcp-http"), "MCP transport mismatch")
-        require(contract(t["contract"]) == t["contract"], "invalid locked contract")
+        require(canonical(contract(t["contract"])) == canonical(t["contract"]), "invalid locked contract")
+        check_permission(t["contract"],f["permission"])
         p = t["presets"]
         require(type(p) is dict and 1 <= len(p) <= 32, "invalid MCP presets")
         for key,args in p.items():
@@ -120,7 +121,7 @@ def validate_mcp(f, provider):
             exact(t,("type","operation"))
         else:
             exact(t,("type","operation","endpoint_sha256","pointer"))
-            require(t["operation"] in ("uint32","type","length","subtree") and type(t["endpoint_sha256"]) is str
+            require(t["operation"] in ("uint32","type","length","subtree","parse_json") and type(t["endpoint_sha256"]) is str
                     and re.fullmatch(r"[0-9a-f]{64}",t["endpoint_sha256"]), "invalid resource projection")
             p=t["pointer"]
             require(type(p) is str and len(p) <= 256 and re.fullmatch(r"(?:/(?:[^~/]|~[01]|/)*)?",p),
