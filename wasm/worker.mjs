@@ -47,7 +47,7 @@ async function job(data){
         const generated=m.FS.readFile("/program.c",{encoding:"utf8"});
         runtime??=loadRuntime();
         const result=await compile({source:generated,fileName:"program.c",
-            flags:["--target=wasm32-wasi","-std=gnu11","-O0","-fcommon","-fwasm-exceptions",
+            flags:["--target=wasm32-wasi","-std=gnu11","-O0","-fno-common","-fwasm-exceptions",
                 "-mllvm","-wasm-enable-sjlj","-DICK_HAVE_STDINT_H=1","-I/ick-runtime",
                 "-L/ick-runtime","-lick","-lsetjmp","-Wl,--max-memory=268435456"],
             extraFiles:await runtime});
