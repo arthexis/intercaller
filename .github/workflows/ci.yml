@@ -132,8 +132,10 @@ jobs:
           browser=$(command -v google-chrome || command -v chromium)
           /usr/bin/python3 tests/ide_backend_benchmark.py --compiler "$compiler" --cold 3 --warm 5 > ide-backend.json
           "$RUNNER_TEMP/ide-venv/bin/python" tests/ide_browser.py --compiler "$compiler" --browser "$browser" --profile all --benchmark --cold 3 --warm 5 > ide-browser.jsonl
-          /usr/bin/python3 tests/ide_backend_benchmark.py --compiler "$compiler" --profile synthetic --cold 3 --warm 5 > ide-backend-synthetic.json
-          cat ide-backend.json ide-browser.jsonl ide-backend-synthetic.json
+          /usr/bin/python3 tests/ide_backend_benchmark.py --compiler "$compiler" --profile synthetic --cold 3 --warm 10 > ide-backend-synthetic.json
+          /usr/bin/python3 tests/ide_stage_profile.py --compiler "$compiler" --repeats 4 > ide-stage-profile.json
+          /usr/bin/python3 tests/ide_http_latency.py --compiler "$compiler" --repeats 20 > ide-http-latency.json
+          cat ide-backend.json ide-browser.jsonl ide-backend-synthetic.json ide-stage-profile.json ide-http-latency.json
       - uses: actions/upload-artifact@v4
         with:
           name: local-ide-latency
@@ -141,6 +143,8 @@ jobs:
             ide-backend.json
             ide-browser.jsonl
             ide-backend-synthetic.json
+            ide-stage-profile.json
+            ide-http-latency.json
   autoload-arm64:
     runs-on: ubuntu-22.04-arm
     timeout-minutes: 20
@@ -156,11 +160,15 @@ jobs:
       - name: Measure isolated plain and synthetic native latency
         run: |
           /usr/bin/python3 tests/ide_backend_benchmark.py --compiler "$IDE_COMPILER" --cold 3 --warm 5 > ide-arm64-plain.json
-          /usr/bin/python3 tests/ide_backend_benchmark.py --compiler "$IDE_COMPILER" --profile synthetic --cold 3 --warm 5 > ide-arm64-synthetic.json
-          cat ide-arm64-plain.json ide-arm64-synthetic.json
+          /usr/bin/python3 tests/ide_backend_benchmark.py --compiler "$IDE_COMPILER" --profile synthetic --cold 3 --warm 10 > ide-arm64-synthetic.json
+          /usr/bin/python3 tests/ide_stage_profile.py --compiler "$IDE_COMPILER" --repeats 4 > ide-arm64-stages.json
+          /usr/bin/python3 tests/ide_http_latency.py --compiler "$IDE_COMPILER" --repeats 20 > ide-arm64-http.json
+          cat ide-arm64-plain.json ide-arm64-synthetic.json ide-arm64-stages.json ide-arm64-http.json
       - uses: actions/upload-artifact@v4
         with:
           name: local-ide-arm64-latency
           path: |
             ide-arm64-plain.json
             ide-arm64-synthetic.json
+            ide-arm64-stages.json
+            ide-arm64-http.json

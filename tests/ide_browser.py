@@ -156,6 +156,12 @@ async def acceptance(page, compiler):
         await page.status("completed")
         assert await page.output()=="42\n0\n0\n"
         assert runner.calls[-1]==("run","synthetic")
+        if runner.mounts:
+            await page.click("run")
+            await page.status("completed")
+            assert await page.output()=="42\n0\n0\n"
+            assert await page.js("document.querySelector('#status').textContent.includes('reused executable')")
+
         assert await page.js("document.querySelector('#status').textContent.includes('bindings 4800')")
         await page.edit(ide.DEMO_SOURCE.replace("(4800)", "(4801)"))
         await page.click("compile")
@@ -248,7 +254,7 @@ async def benchmark(page, compiler, cold, warm, profile="plain"):
                     await page.click("run")
                     b.append(await page.status("completed"))
         result[mode]={"cold":stats(a),"warm":stats(b),"cold_samples_ms":a,"warm_samples_ms":b}
-    print(json.dumps({"profile":profile,"browser_latency":result,"definition":"compile edit/toggle-to-diagnostics; Run click-to-visible-output; fresh IDE session cold; OS cache unchanged"}),flush=True)
+    print(json.dumps({"profile":profile,"browser_latency":result,"definition":"compile edit/toggle-to-diagnostics; Run click-to-visible-output; fresh IDE session cold; OS cache unchanged; synthetic warm Run reuses exact source, warm edits are distinct"}),flush=True)
 
 
 async def run(args):
