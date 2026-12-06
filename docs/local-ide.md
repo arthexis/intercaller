@@ -24,7 +24,7 @@ process group cleanup, exact Host/Origin and random per-server session token.
 Isolation is mandatory; an unavailable namespace or tool fails closed.
 This is not a hardened multi-tenant sandbox: trusted local OS/system
 toolchain assumed, no cgroup storage/process accounting, no root use.
-Do not run untrusted workloads on a sensitive machine. Only the checked-in examples/ide/identity.json mock descriptor and exact fingerprint policy are accepted. No browser-supplied manifests, live providers, credentials, remote hosting or package provisioning. The fixture uses label 15800 pending #19; migrate its label, source, descriptor check and fingerprint together after #23 merges.
+Do not run untrusted workloads on a sensitive machine. Only the checked-in examples/ide/identity.json mock descriptor and exact fingerprint policy are accepted. No browser-supplied manifests, live providers, credentials, remote hosting or package provisioning. The fixture uses label 4800 within the reviewed extension range; its exact descriptor and fingerprint are fixed together.
 
 ## Reproduce acceptance
 
@@ -34,4 +34,4 @@ Do not run untrusted workloads on a sensitive machine. Only the checked-in examp
     python3 tests/ide_browser.py --compiler /path/to/ick --benchmark --cold 3 --warm 5
     python3 tests/ide_backend_benchmark.py --compiler /path/to/ick --cold 3 --warm 5
 
-The browser test requires Chromium and Python websockets, with a disposable profile and normal sandbox. The remote execution job on example-node has a 32-task cgroup limit; Chromium cannot launch there. Use a normal local session with sufficient capacity, not a sandbox or policy bypass. Cold means fresh Runner/IDE session, not flushed OS caches. Warm means repeated jobs after warmup. Backend latency excludes HTTP and debounce; browser latency includes UI feedback. p95 uses nearest rank. No timing thresholds in CI.
+The browser test requires Chromium and Python websockets, with a disposable profile and normal sandbox. The remote execution job on example-node has a 32-task cgroup limit; Chromium cannot launch there. Use a normal local session with sufficient capacity, not a sandbox or policy bypass. CI executes the same native and browser acceptance on a GitHub-hosted Ubuntu 22.04 runner with mandatory isolation. Cold means fresh Runner/IDE session, not flushed OS caches. Warm means repeated jobs after warmup. Backend latency excludes HTTP and debounce; browser latency includes UI feedback. p95 uses nearest rank. No timing thresholds in CI.

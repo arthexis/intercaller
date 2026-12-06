@@ -151,7 +151,7 @@ def prepare_synthetic(path, cancel, prefix):
     if len(functions) != 1:
         raise ValueError("Invalid synthetic manifest")
     f = functions[0]
-    if f != {"provider": "demo", "name": "identity", "label": 15800,
+    if f != {"provider": "demo", "name": "identity", "label": 4800,
              "argument": {"register": ".1", "min": 1, "max": 100},
              "result": ".8", "permission": "read",
              "transport": {"type": "mock", "operation": "identity"}}:
