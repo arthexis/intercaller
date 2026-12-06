@@ -128,10 +128,33 @@ jobs:
           browser=$(command -v google-chrome || command -v chromium)
           /usr/bin/python3 tests/ide_backend_benchmark.py --compiler "$compiler" --cold 3 --warm 5 > ide-backend.json
           "$RUNNER_TEMP/ide-venv/bin/python" tests/ide_browser.py --compiler "$compiler" --browser "$browser" --benchmark --cold 3 --warm 5 > ide-browser.json
-          cat ide-backend.json ide-browser.json
+          /usr/bin/python3 tests/ide_backend_benchmark.py --compiler "$compiler" --profile synthetic --cold 3 --warm 5 > ide-backend-synthetic.json
+          "$RUNNER_TEMP/ide-venv/bin/python" tests/ide_browser.py --compiler "$compiler" --profile synthetic --benchmark --cold 3 --warm 5 > ide-browser-synthetic.json
+          cat ide-backend.json ide-browser.json ide-backend-synthetic.json ide-browser-synthetic.json
       - uses: actions/upload-artifact@v4
         with:
           name: local-ide-latency
           path: |
             ide-backend.json
             ide-browser.json
+            ide-backend-synthetic.json
+            ide-browser-synthetic.json
+  autoload-arm64:
+    runs-on: ubuntu-22.04-arm
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y intercal bubblewrap
+      - run: /usr/bin/python3 -m unittest discover -s tests -p test_compiler_autoload.py -v
+      - run: /usr/bin/python3 tests/ide_native.py --compiler /usr/bin/ick
+      - name: Measure isolated plain and synthetic native latency
+        run: |
+          /usr/bin/python3 tests/ide_backend_benchmark.py --compiler /usr/bin/ick --cold 3 --warm 5 > ide-arm64-plain.json
+          /usr/bin/python3 tests/ide_backend_benchmark.py --compiler /usr/bin/ick --profile synthetic --cold 3 --warm 5 > ide-arm64-synthetic.json
+          cat ide-arm64-plain.json ide-arm64-synthetic.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: local-ide-arm64-latency
+          path: |
+            ide-arm64-plain.json
+            ide-arm64-synthetic.json

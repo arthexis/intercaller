@@ -156,6 +156,17 @@ async def acceptance(page, compiler):
         await page.status("completed")
         assert await page.output()=="42\n0\n0\n"
         assert runner.calls[-1]==("run","synthetic")
+        assert await page.js("document.querySelector('#status').textContent.includes('bindings 4800')")
+        await page.edit(ide.DEMO_SOURCE.replace("(4800)", "(4801)"))
+        await page.click("compile")
+        await page.status("binding_failed")
+        assert await page.js("document.querySelector('#diagnostics').textContent.includes('(4801)')")
+        await page.edit(ide.STARTER)
+        await page.click("run")
+        await page.status("completed")
+        assert await page.output()=="42\n"
+        assert not await page.js("document.querySelector('#status').textContent.includes('bindings')")
+
         await page.js("document.querySelector('#profile').value='plain';document.querySelector('#profile').dispatchEvent(new Event('change'))")
         await page.edit(ide.STARTER)
         await page.click("auto")
@@ -195,7 +206,7 @@ async def acceptance(page, compiler):
         assert runner.active is not None
         await page.click("stop")
         await page.status("stopped")
-        print(json.dumps({"browser":"passed","checks":["plain run","synthetic identity","debounce",
+        print(json.dumps({"browser":"passed","checks":["plain run","synthetic identity","unknown extension","no binding on plain source","debounce",
                 "compile-only","stale response discard","supersession stop request","explicit Stop"]}),flush=True)
 
 
@@ -205,7 +216,7 @@ def stats(values):
             "p95_ms":round(ordered[math.ceil(.95*len(ordered))-1],2)}
 
 
-async def benchmark(page, compiler, cold, warm):
+async def benchmark(page, compiler, cold, warm, profile="plain"):
     # Cold = first action of a fresh IDE server/page session; OS/browser caches
     # not flushed. Warm = subsequent actions of one session. No wall-clock CI gate.
     result={}
@@ -214,6 +225,7 @@ async def benchmark(page, compiler, cold, warm):
         for i in range(cold):
             with session(compiler) as (_,url):
                 await page.load(url)
+                if profile=="synthetic": await page.click("demo")
                 if mode=="compile":
                     await page.click("auto")
                     a.append(await page.status("compiled"))
@@ -222,11 +234,12 @@ async def benchmark(page, compiler, cold, warm):
                     a.append(await page.status("completed"))
         with session(compiler) as (_,url):
             await page.load(url)
+            if profile=="synthetic": await page.click("demo")
             if mode=="compile":
                 await page.click("auto")
                 await page.status("compiled")
                 for i in range(warm):
-                    await page.edit(ide.STARTER.replace("#42","#"+str(43+i)))
+                    await page.edit((ide.DEMO_SOURCE if profile=="synthetic" else ide.STARTER).replace("#42","#"+str(43+i)))
                     b.append(await page.status("compiled"))
             else:
                 await page.click("run")
@@ -235,7 +248,7 @@ async def benchmark(page, compiler, cold, warm):
                     await page.click("run")
                     b.append(await page.status("completed"))
         result[mode]={"cold":stats(a),"warm":stats(b),"cold_samples_ms":a,"warm_samples_ms":b}
-    print(json.dumps({"browser_latency":result,"definition":"compile edit/toggle-to-diagnostics; Run click-to-visible-output; fresh IDE session cold; OS cache unchanged"}),flush=True)
+    print(json.dumps({"profile":profile,"browser_latency":result,"definition":"compile edit/toggle-to-diagnostics; Run click-to-visible-output; fresh IDE session cold; OS cache unchanged"}),flush=True)
 
 
 async def run(args):
@@ -245,7 +258,7 @@ async def run(args):
         try:
             page=Page(conn)
             if args.benchmark:
-                await benchmark(page,args.compiler,args.cold,args.warm)
+                await benchmark(page,args.compiler,args.cold,args.warm,args.profile)
             else:
                 await acceptance(page,args.compiler)
         finally:
@@ -257,6 +270,7 @@ def main():
     p.add_argument("--compiler",required=True)
     p.add_argument("--browser",default=shutil.which("chromium"))
     p.add_argument("--benchmark",action="store_true")
+    p.add_argument("--profile",choices=("plain","synthetic"),default="plain")
     p.add_argument("--cold",type=int,default=3)
     p.add_argument("--warm",type=int,default=5)
     args=p.parse_args()

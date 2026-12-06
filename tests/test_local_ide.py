@@ -45,7 +45,7 @@ class InputTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)
             with patch.object(ide, "bounded", return_value={"status": "finished", "exit_code": 0}) as invoke:
-                ide.prepare_synthetic(work, threading.Event(), ["sandbox"])
+                ide.prepare_synthetic(work, threading.Event(), ["sandbox"], [ide.autoload.IDENTITY], {"4800": ic.grant_for(ide.autoload.IDENTITY)})
             functions = ic.registry([work/"identity.json"])
             self.assertEqual(len(functions), 1)
             self.assertEqual(functions[0]["transport"], {"type":"mock","operation":"identity"})

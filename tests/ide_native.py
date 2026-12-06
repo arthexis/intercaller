@@ -32,6 +32,35 @@ def main():
         result = job(ide.DEMO_SOURCE, mode="compile", profile="synthetic")
         assert result["status"] == "compiled" and result["run"] is None, result
         print("synthetic identity run and compile-only passed")
+        assert result["bindings"] == [4800]
+        assert job(ide.DEMO_SOURCE, profile="plain")["status"] == "compile_failed"
+        local = ("DO .1 <- #1\nPLEASE DO (4800) NEXT\nDO READ OUT .1\nDO GIVE UP\n"
+                 "(4800) PLEASE DO .1 <- #42\nDO RESUME #1\n")
+        for source, stdout in ((local, "42\n"), (ide.STARTER.replace("#42", "#4800"), "4800\n"),
+                               (ide.STARTER, "42\n")):
+            plain = job(source)
+            auto = job(source, profile="synthetic")
+            assert auto["status"] == plain["status"] == "completed", auto
+            assert auto["bindings"] == [] and auto["run"]["stdout"] == plain["run"]["stdout"] == stdout, auto
+        unknown = job(ide.DEMO_SOURCE.replace("(4800)", "(4801)"), profile="synthetic")
+        assert unknown["status"] == "binding_failed" and "(4801)" in unknown["compile"]["stderr"], unknown
+        split = job(ide.DEMO_SOURCE.replace("(4800) NEXT", "(4 8 0 0)\nNEXT"), profile="synthetic")
+        assert split["status"] == "completed" and split["bindings"] == [4800], split
+        ordinary = "DO .1 <- #2\nPLEASE DO .2 <- #3\nDO (1000) NEXT\nDO READ OUT .3\nDO GIVE UP\n"
+        result = job(ordinary, profile="synthetic")
+        assert result["status"] == "completed" and result["bindings"] == [] and result["run"]["stdout"] == "5\n", result
+        mixed = ("DO .1 <- #2\nPLEASE DO .2 <- #3\nDO (1000) NEXT\nDO .1 <- .3\n"
+                 "PLEASE DO (4800) NEXT\nDO READ OUT .8 + .9 + .10\nDO GIVE UP\n")
+        result = job(mixed, profile="synthetic")
+        assert result["status"] == "completed" and result["bindings"] == [4800] and result["run"]["stdout"] == "5\n0\n0\n", result
+        missing = job(ide.DEMO_SOURCE.replace("DO .10 <- #99\n", "").replace(" + .10", ""), profile="synthetic")
+        assert missing["status"] == "binding_failed" and ".10" in missing["compile"]["stderr"], missing
+        comment = ide.STARTER + "DO NOTE unused (4800)\n"
+        plain = job(comment)
+        auto = job(comment, profile="synthetic")
+        assert plain["status"] == auto["status"] == "completed" and auto["bindings"] == [], auto
+        print("autoload disabled, local collision, literals, comment, unknown label, missing ABI registers, multiline NEXT and syslib differential passed")
+
         result = job(ide.STARTER, mode="compile")
         assert result["status"] == "compiled" and result["run"] is None
         result = job("DO (4999) NEXT\nPLEASE DO GIVE UP\nDO GIVE UP\nDO GIVE UP\n")
