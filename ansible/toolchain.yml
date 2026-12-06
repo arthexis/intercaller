@@ -1,0 +1,8 @@
+---
+- name: Install an explicitly approved local C-INTERCAL toolchain
+  hosts: all
+  gather_facts: false
+  any_errors_fatal: true
+  become: false
+  roles:
+    - intercaller_toolchain

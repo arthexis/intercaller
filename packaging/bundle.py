@@ -28,7 +28,7 @@ FILES = (
     "examples/agentops-session.json", "examples/watchtower/endpoint.json",
     "examples/watchtower/read-selection.json", "docs/design.md",
     "docs/session-resources.md", "docs/mcp-stdio.md", "docs/mcp-http.md",
-    "docs/watchtower-acceptance.md", "docs/install.md", "docs/persistent-dispatch.md",
+    "docs/watchtower-acceptance.md", "docs/install.md", "docs/toolchain.md", "docs/persistent-dispatch.md",
 )
 COMMANDS = {"intercaller":"intercaller.py", "intercaller-session":"session_runtime.py",
             "intercaller-mcp-lock":"mcp_stdio.py", "intercaller-credential":"credential_store.py"}
@@ -100,7 +100,7 @@ def read_bundle(path, expected):
         require(out["bin/"+name]==wrapper(module),"invalid command wrapper")
     return dict(out, **{MANIFEST:manifest(out)})
 
-def dependencies():
+def dependencies(ick_path=None):
     require(sys.platform=="linux" and sys.version_info >= (3,10),"Linux Python 3.10+ required")
     require(Path(sys.executable).resolve()==Path(PYTHON).resolve(),"use /usr/bin/python3")
     from jsonschema import Draft202012Validator, validators, ValidationError
@@ -108,7 +108,11 @@ def dependencies():
     require(Draft202012Validator({"type":"integer"}).is_valid(1),"jsonschema unavailable")
     a,b=socket.socketpair(socket.AF_UNIX,socket.SOCK_SEQPACKET)
     a.close();b.close()
-    ick=shutil.which("ick",path="/usr/bin:/bin:/usr/local/bin")
+    if ick_path is not None:
+        require(Path(ick_path).is_absolute() and Path(ick_path).name=="ick" and Path(ick_path).is_file() and os.access(ick_path,os.X_OK),"explicit executable ick path required")
+        ick=str(Path(ick_path).resolve())
+    else:
+        ick=shutil.which("ick",path="/usr/bin:/bin:/usr/local/bin")
     require(ick is not None,"C-INTERCAL compiler (ick) required")
     require(shutil.which("cc",path="/usr/bin:/bin:/usr/local/bin") is not None,"C compiler required")
     return ick
@@ -156,9 +160,9 @@ def smoke(release,ick):
         run([ick,"-b","-e","demo.i","bindings.c"],work)
         require(run([str(work/"demo"),"+wimpmode"],work)==b"42\n0\n0\n","native dependency smoke failed")
 
-def install(bundle,expected,prefix):
+def install(bundle,expected,prefix,ick_path=None):
     out=read_bundle(bundle,expected)
-    ick=dependencies()
+    ick=dependencies(ick_path) if ick_path is not None else dependencies()
     require(prefix.is_absolute() and prefix!=Path("/") and ".." not in prefix.parts,"absolute dedicated prefix required")
     # Parent directories are operator-controlled; do not follow prefix/release symlinks.
     safe_dir(prefix,create=True)
@@ -222,15 +226,17 @@ def main():
     i.add_argument("--bundle",type=Path,required=True)
     i.add_argument("--sha256",required=True)
     i.add_argument("--prefix",type=Path,required=True)
-    sub.add_parser("check-dependencies")
+    i.add_argument("--ick",type=Path)
+    check=sub.add_parser("check-dependencies")
+    check.add_argument("--ick",type=Path)
     a=p.parse_args()
     try:
         if a.command=="build":
             result=build(a.source,a.output)
         elif a.command=="install":
-            result=install(a.bundle,a.sha256,a.prefix)
+            result=install(a.bundle,a.sha256,a.prefix,a.ick)
         else:
-            dependencies()
+            dependencies(a.ick)
             result={"ok":True}
         print(json.dumps(result,sort_keys=True))
     except (OSError,ValueError,ImportError,zipfile.BadZipFile,subprocess.SubprocessError) as e:

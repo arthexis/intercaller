@@ -77,3 +77,5 @@ must explicitly generate and approve a policy in a private directory.
 P4d live field acceptance remains pending. P5a does not authorize deployment
 or claim operational acceptance. CI runs only on disposable runners using
 a temporary installation prefix, mock calls and synthetic MCP fixtures.
+
+For an explicitly approved local compiler dependency, see [toolchain.md](toolchain.md). Pass its absolute `bin/ick` wrapper via `--ick` or Ansible `intercaller_ick`; the default continues to resolve only system compiler paths. The separate compiler role never runs automatically during application installation.

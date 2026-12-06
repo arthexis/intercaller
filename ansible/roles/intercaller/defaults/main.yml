@@ -4,3 +4,4 @@ intercaller_install_enabled: false
 intercaller_prefix: ""
 intercaller_bundle: ""
 intercaller_bundle_sha256: ""
+intercaller_ick: ""

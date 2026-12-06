@@ -49,3 +49,20 @@ jobs:
         with:
           name: upstream-runtime
           path: upstream-runtime.json
+  bookworm-local-toolchain:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test unprivileged local toolchain in Debian 12
+        run: |
+          docker run --rm -v "$PWD:/src:ro" debian:12 sh -ec '
+            apt-get update
+            apt-get install -y --no-install-recommends ca-certificates gcc libc6-dev python3-jsonschema ansible-core
+            useradd -m -s /bin/sh intercaller-ci
+            runuser -u intercaller-ci -- /usr/bin/python3 -B /src/tests/toolchain_isolated.py
+          '

@@ -28,6 +28,8 @@ with tempfile.TemporaryDirectory(prefix="intercaller-install-test-") as d:
     variables={"intercaller_install_enabled":True,"intercaller_prefix":str(prefix),
                "intercaller_bundle":str(archive),"intercaller_bundle_sha256":sha,
                "ansible_python_interpreter":"/usr/bin/python3"}
+    ick=os.environ.get("INTERCALLER_TEST_ICK","ick")
+    if ick!="ick": variables["intercaller_ick"]=ick
     def play(extra=None,check=False,fail=False):
         args=["ansible-playbook","-i","localhost,","-c","local",ROOT/"ansible/install.yml",
               "-e",json.dumps(dict(variables,**(extra or {})))]
@@ -76,12 +78,12 @@ DO READ OUT :8 + .9
 DO GIVE UP
 """)
     run([bin/"intercaller","generate","lock.json","--policy","policy.json","-o","bindings.c"],cwd=base)
-    run(["ick","-b","-e","demo.i","bindings.c"],cwd=base)
+    run([ick,"-b","-e","demo.i","bindings.c"],cwd=base)
     output=run([bin/"intercaller-session","--manifest","lock.json","--policy","policy.json","--","./demo","+wimpmode"],cwd=base)
     assert output=="42\n0\n",repr(output)
     run([bin/"intercaller","generate","lock.json","--policy","policy.json","--persistent","-o","direct-bindings.c"],cwd=base)
     (base/"direct.i").write_bytes((base/"demo.i").read_bytes())
-    run(["ick","-b","-e","direct.i","direct-bindings.c"],cwd=base)
+    run([ick,"-b","-e","direct.i","direct-bindings.c"],cwd=base)
     output=run([bin/"intercaller-session","--persistent","--manifest","lock.json","--policy","policy.json","--","./direct","+wimpmode"],cwd=base)
     assert output=="42\n0\n",repr(output)
     assert re.search(r"changed=0\b",play()),"installed runtime modified release"

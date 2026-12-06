@@ -55,18 +55,7 @@
 
     - name: Verify dependencies and converge release pointer
       ansible.builtin.command:
-        argv:
-          - /usr/bin/python3
-          - -I
-          - -B
-          - "{{ intercaller_stage.path }}/bundle.py"
-          - install
-          - --bundle
-          - "{{ intercaller_stage.path }}/bundle.zip"
-          - --sha256
-          - "{{ intercaller_bundle_sha256 }}"
-          - --prefix
-          - "{{ intercaller_prefix }}"
+        argv: "{{ ['/usr/bin/python3', '-I', '-B', intercaller_stage.path + '/bundle.py', 'install', '--bundle', intercaller_stage.path + '/bundle.zip', '--sha256', intercaller_bundle_sha256, '--prefix', intercaller_prefix] + (['--ick', intercaller_ick] if intercaller_ick else []) }}"
       register: intercaller_install_result
       changed_when: "(intercaller_install_result.stdout | from_json).changed"
   always:

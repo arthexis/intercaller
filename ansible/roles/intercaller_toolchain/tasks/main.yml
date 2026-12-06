@@ -1,0 +1,69 @@
+---
+- name: Require explicit compiler installation approval
+  ansible.builtin.assert:
+    that:
+      - intercaller_toolchain_enabled | bool
+      - intercaller_toolchain_prefix is match('^/[^/].*')
+      - intercaller_toolchain_package is match('^/')
+    fail_msg: Supply opt-in, dedicated user-owned prefix and pinned Debian package.
+
+- name: Verify package source on controller
+  ansible.builtin.stat:
+    path: "{{ intercaller_toolchain_package }}"
+    checksum_algorithm: sha256
+    follow: false
+  delegate_to: localhost
+  become: false
+  register: intercaller_toolchain_source
+
+- name: Reject missing package or unsupported digest
+  ansible.builtin.assert:
+    that:
+      - intercaller_toolchain_source.stat.isreg | default(false)
+      - intercaller_toolchain_source.stat.checksum | default('') in ['de8c7e35e96b56b175aed1b045db7582e724928dea1d126c13926c120b6f5f3a', 'ca872d0503707e713a2908e4b9a75b21866f69ff7fa31891f390dd70e0033a65']
+
+- name: Extract compiler without installing OS packages
+  when: not ansible_check_mode
+  block:
+    - name: Create temporary staging
+      ansible.builtin.tempfile:
+        state: directory
+        prefix: intercaller-toolchain-
+      register: intercaller_toolchain_stage
+      changed_when: false
+
+    - name: Copy pinned installer
+      ansible.builtin.copy:
+        src: "{{ role_path }}/../../../packaging/toolchain.py"
+        dest: "{{ intercaller_toolchain_stage.path }}/toolchain.py"
+        mode: "0600"
+      changed_when: false
+
+    - name: Copy reviewed compiler package
+      ansible.builtin.copy:
+        src: "{{ intercaller_toolchain_package }}"
+        dest: "{{ intercaller_toolchain_stage.path }}/package.deb"
+        mode: "0600"
+      changed_when: false
+
+    - name: Converge isolated compiler release
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - -I
+          - -B
+          - "{{ intercaller_toolchain_stage.path }}/toolchain.py"
+          - install
+          - --package
+          - "{{ intercaller_toolchain_stage.path }}/package.deb"
+          - --prefix
+          - "{{ intercaller_toolchain_prefix }}"
+      register: intercaller_toolchain_result
+      changed_when: "(intercaller_toolchain_result.stdout | from_json).changed"
+  always:
+    - name: Remove compiler staging
+      ansible.builtin.file:
+        path: "{{ intercaller_toolchain_stage.path }}"
+        state: absent
+      when: intercaller_toolchain_stage is defined and intercaller_toolchain_stage.path is defined
+      changed_when: false
