@@ -1,7 +1,8 @@
-"""Local plain INTERCAL IDE. Linux Bubblewrap required; no unsandboxed fallback."""
+"""Local INTERCAL IDE with a fixed synthetic demo. Bubblewrap required."""
 import argparse
 import contextlib
 import hmac
+import html
 import http.server
 import json
 import os
@@ -23,6 +24,9 @@ MAX_OUTPUT = 65536
 COMPILE_SECONDS = 12
 RUN_SECONDS = 3
 STARTER = "DO .1 <- #42\nPLEASE READ OUT .1\nDO GIVE UP\nDO GIVE UP\n"
+ROOT = Path(__file__).resolve().parent
+DEMO_DIR = ROOT / "examples/ide"
+DEMO_SOURCE = (DEMO_DIR / "identity.i").read_text(encoding="utf-8")
 
 
 def compiler_mount(path):
@@ -127,15 +131,40 @@ def bounded(argv, cancel, seconds, stdin=None):
 
 
 def validated(payload):
-    if (type(payload) is not dict or set(payload) != {"id", "mode", "source", "stdin"} or
+    if (type(payload) is not dict or set(payload) not in ({"id", "mode", "source", "stdin"}, {"id", "mode", "source", "stdin", "profile"}) or
             not all(type(v) is str for v in payload.values()) or
             not re.fullmatch(r"[0-9a-f]{32}", payload["id"]) or
             payload["mode"] not in ("compile", "run") or
+            payload.get("profile", "plain") not in ("plain", "synthetic") or
             not 0 < len(payload["source"].encode("utf-8")) <= MAX_SOURCE or
             len(payload["stdin"].encode("utf-8")) > MAX_INPUT or
             "\x00" in payload["source"] or "\x00" in payload["stdin"]):
         raise ValueError("Invalid job")
     return payload
+
+def prepare_synthetic(path, cancel, prefix):
+    """Use only the checked-in identity fixture and exact reviewed read grant."""
+    import intercaller as ic
+    manifest = DEMO_DIR / "identity.json"
+    policy = DEMO_DIR / "identity-policy.json"
+    functions = ic.registry([manifest])
+    if len(functions) != 1:
+        raise ValueError("Invalid synthetic manifest")
+    f = functions[0]
+    if f != {"provider": "demo", "name": "identity", "label": 15800,
+             "argument": {"register": ".1", "min": 1, "max": 100},
+             "result": ".8", "permission": "read",
+             "transport": {"type": "mock", "operation": "identity"}}:
+        raise ValueError("Unexpected synthetic descriptor")
+    if ic.policy(policy) != {str(f["label"]): ic.grant_for(f)}:
+        raise ValueError("Synthetic policy mismatch")
+    for name in ("intercaller.py", "native_bridge.h"):
+        shutil.copyfile(ROOT / name, path / name)
+    shutil.copyfile(manifest, path / "identity.json")
+    shutil.copyfile(policy, path / "policy.json")
+    return bounded(prefix + ["/usr/bin/python3", "-I", "-B", "/work/intercaller.py",
+                             "generate", "/work/identity.json", "--policy", "/work/policy.json",
+                             "-o", "/work/bindings.c"], cancel, 3)
 
 
 class Runner:
@@ -181,8 +210,14 @@ class Runner:
                 (path / "program.i").write_text(p["source"], encoding="utf-8")
                 (path / "stdin").write_text(p["stdin"], encoding="utf-8")
                 prefix = sandbox_prefix(tmp, self.mounts)
-                compile_result = bounded(prefix + [self.ick, "-b", "program.i"],
-                                         cancel, COMPILE_SECONDS)
+                command = [self.ick, "-b", "program.i"]
+                if p.get("profile", "plain") == "synthetic":
+                    generated = prepare_synthetic(path, cancel, prefix)
+                    if generated["status"] != "finished" or generated["exit_code"] != 0:
+                        return {"status": "binding_failed" if generated["status"] == "finished" else generated["status"],
+                                "compile": generated, "run": None}
+                    command = [self.ick, "-b", "-e", "program.i", "bindings.c"]
+                compile_result = bounded(prefix + command, cancel, COMPILE_SECONDS)
                 result = {"status": "compile_failed", "compile": compile_result, "run": None}
                 if compile_result["status"] != "finished" or compile_result["exit_code"] != 0:
                     if compile_result["status"] != "finished":
@@ -212,7 +247,10 @@ body{font:16px system-ui;margin:24px;max-width:1100px;background:#172029;color:#
 h1{font-size:22px}label{display:block;margin:12px 0 6px}textarea,pre{box-sizing:border-box;width:100%;padding:12px;background:#0c131a;color:#edf2f7;border:1px solid #506070;border-radius:6px;font:14px monospace}
 textarea{min-height:80px}#source{min-height:220px}pre{min-height:44px;white-space:pre-wrap;overflow-wrap:anywhere}button{padding:9px 16px;margin:12px 8px 0 0}#status{font-weight:600}
 </style><h1>Intercaller · local IDE</h1>
-<p>Plain INTERCAL · isolated execution · no live extensions</p>
+<p>Isolated INTERCAL · optional synthetic identity · no live providers</p>
+<label><input type="checkbox" id="auto"> Compile on edit (250 ms debounce)</label>
+<label for="profile">Bindings</label><select id="profile"><option value="plain">Plain INTERCAL</option><option value="synthetic">Synthetic identity only</option></select>
+<button id="demo">Load identity example</button>
 <label for="source">Source</label><textarea id="source" spellcheck="false">STARTER</textarea>
 <label for="stdin">Standard input</label><textarea id="stdin" spellcheck="false"></textarea>
 <button id="run">Run (Ctrl+Enter)</button><button id="compile">Compile</button><button id="stop" disabled>Stop</button>
@@ -222,30 +260,53 @@ textarea{min-height:80px}#source{min-height:220px}pre{min-height:44px;white-spac
 <label>Standard error</label><pre id="stderr"></pre>
 <script nonce="NONCE">
 const token="TOKEN", el=id=>document.getElementById(id);
-let active=null, revision=0;
-for(const field of ["source","stdin"])el(field).addEventListener("input",()=>revision++);
+const demoSource=DEMO_JSON;
+let active=null, revision=0, timer=null, pending=false, editAt=0;
+function clearPending(){
+ clearTimeout(timer);timer=null;pending=false;
+}
+function edited(){
+ revision++;editAt=performance.now();
+ el("status").textContent="Edited";
+ for(const field of ["diagnostics","stdout","stderr"])el(field).textContent="";
+ clearPending();
+ if(active && active.mode==="compile")post("/stop",{id:active.id}).catch(()=>{});
+ if(el("auto").checked && el("source").value.trim()){
+   timer=setTimeout(()=>{timer=null;pending=true;drain();},250);
+ }
+}
+function drain(){
+ if(pending && !active && el("auto").checked){pending=false;start("compile",true);}
+}
+for(const field of ["source","stdin"])el(field).addEventListener("input",edited);
+el("profile").addEventListener("change",edited);
+el("auto").addEventListener("change",()=>{if(el("auto").checked)edited();else clearPending();});
+el("demo").onclick=()=>{el("profile").value="synthetic";el("source").value=demoSource;edited();};
 async function post(path, data){
  const r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json","X-Intercaller-Session":token},body:JSON.stringify(data)});
  if(!r.ok)throw Error("Request rejected: "+r.status);
  return r.json();
 }
-async function start(mode){
+async function start(mode, automatic=false){
  if(active)return;
+ if(!automatic)clearPending();
  const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,"0")).join("");
- const rev=revision;active=id;el("run").disabled=true;el("compile").disabled=true;el("stop").disabled=false;
+ const rev=revision, started=performance.now();active={id,mode};el("run").disabled=true;el("compile").disabled=true;el("stop").disabled=false;
  el("status").textContent="Compiling…";
  for(const field of ["diagnostics","stdout","stderr"])el(field).textContent="";
  try {
-   const r=await post("/job",{id,mode,source:el("source").value,stdin:el("stdin").value});
-   if(rev!==revision){el("status").textContent="Source changed; previous result discarded";return;}
+   const r=await post("/job",{id,mode,source:el("source").value,stdin:el("stdin").value,profile:el("profile").value});
+   if(rev!==revision)return;
    el("status").textContent=r.status+(r.compile?" · compile "+r.compile.elapsed_ms+" ms":"")+(r.run?" · run "+r.run.elapsed_ms+" ms":"");
    if(r.compile)el("diagnostics").textContent=r.compile.stdout+r.compile.stderr;
    if(r.run){el("stdout").textContent=r.run.stdout;el("stderr").textContent=r.run.stderr;}
- }catch(e){el("status").textContent="Job unavailable";}
- finally{active=null;el("run").disabled=false;el("compile").disabled=false;el("stop").disabled=true;}
+   el("status").dataset.feedbackMs=(performance.now()-(automatic?editAt:started)).toFixed(2);
+   el("status").dataset.firstOutputMs=r.run?.first_output_ms??"";
+ }catch(e){if(rev===revision)el("status").textContent="Job unavailable";}
+ finally{active=null;el("run").disabled=false;el("compile").disabled=false;el("stop").disabled=true;drain();}
 }
 el("run").onclick=()=>start("run");el("compile").onclick=()=>start("compile");
-el("stop").onclick=()=>{if(active)post("/stop",{id:active}).catch(()=>{});};
+el("stop").onclick=()=>{clearPending();if(active)post("/stop",{id:active.id}).catch(()=>{});};
 document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key==="Enter"){e.preventDefault();start("run");}});
 </script></html>"""
 
@@ -286,7 +347,7 @@ def server(runner, port=0):
                 self.reply(404, "{}")
             else:
                 self.reply(200, PAGE.replace("NONCE", nonce).replace("TOKEN", token)
-                           .replace("STARTER", STARTER), "text/html; charset=utf-8")
+                           .replace("STARTER", html.escape(STARTER)).replace("DEMO_JSON", json.dumps(DEMO_SOURCE).replace("<", "\\u003c")), "text/html; charset=utf-8")
 
         def do_POST(self):
             supplied = self.headers.get_all("X-Intercaller-Session")
