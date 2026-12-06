@@ -96,9 +96,12 @@ class Session:
         self.submissions = {}
         self.task_ids = set()
         self.closed = False
+        from mcp_stdio import EndpointPool
+        self.mcp_pool=EndpointPool()
 
     def close(self):
         self.closed = True
+        self.mcp_pool.close()
         self.table.entries.clear()
 
     def call(self, descriptor, value):
@@ -107,16 +110,16 @@ class Session:
         try:
             f = self.functions.get(descriptor["label"])
             ic.require(f is not None and f == descriptor, "descriptor not in launcher registry")
-            ic.require(f["transport"]["type"] in ("agentops-session","mcp-stdio","mcp-resource"), "not a session function")
+            ic.require(f["transport"]["type"] in ("agentops-session","mcp-stdio","mcp-http","mcp-resource"), "not a session function")
             grants = ic.policy(self.policy_path)
             if grants.get(str(f["label"])) != ic.grant_for(f):
                 return ic.DENIED,0,0
             arg = f["argument"]
             ic.require(type(value) is int and arg["min"] <= value <= arg["max"], "invalid input")
             t = f["transport"]
-            if t["type"] == "mcp-stdio":
+            if t["type"] in ("mcp-stdio","mcp-http"):
                 from mcp_stdio import invoke
-                return invoke(t,value,self.table)
+                return invoke(t,value,self.table,self.mcp_pool)
             if t["type"] == "mcp-resource":
                 from mcp_stdio import helper
                 return helper(t,value,self.table)

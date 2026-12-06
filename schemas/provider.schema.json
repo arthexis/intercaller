@@ -589,6 +589,12 @@
                         "type": "integer",
                         "minimum": 1,
                         "maximum": 5000
+                      },
+                      "protocol": {
+                        "enum": [
+                          "2025-11-25",
+                          "2026-07-28"
+                        ]
                       }
                     }
                   },
@@ -660,7 +666,12 @@
                     "const": "mcp-resource"
                   },
                   "operation": {
-                    "const": "uint32"
+                    "enum": [
+                      "uint32",
+                      "type",
+                      "length",
+                      "subtree"
+                    ]
                   },
                   "endpoint_sha256": {
                     "type": "string",
@@ -669,7 +680,94 @@
                   "pointer": {
                     "type": "string",
                     "maxLength": 256,
-                    "pattern": "^/(?:[^~/]|~[01]|/)*$"
+                    "pattern": "^(?:/(?:[^~/]|~[01]|/)*)?$"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "type",
+                  "endpoint",
+                  "contract",
+                  "presets"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "mcp-http"
+                  },
+                  "endpoint": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "url",
+                      "timeout_ms",
+                      "protocol",
+                      "credential_file"
+                    ],
+                    "properties": {
+                      "url": {
+                        "type": "string",
+                        "maxLength": 2048,
+                        "pattern": "^https?://"
+                      },
+                      "timeout_ms": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 5000
+                      },
+                      "protocol": {
+                        "enum": [
+                          "2025-11-25",
+                          "2026-07-28"
+                        ]
+                      },
+                      "credential_file": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 512,
+                        "pattern": "^/"
+                      }
+                    }
+                  },
+                  "contract": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "name",
+                      "inputSchema",
+                      "outputSchema"
+                    ],
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128
+                      },
+                      "inputSchema": {
+                        "type": "object"
+                      },
+                      "outputSchema": {
+                        "type": [
+                          "object",
+                          "null"
+                        ]
+                      }
+                    }
+                  },
+                  "presets": {
+                    "type": "object",
+                    "minProperties": 1,
+                    "maxProperties": 32,
+                    "propertyNames": {
+                      "pattern": "^[1-9][0-9]{0,9}$"
+                    },
+                    "additionalProperties": {
+                      "type": "object"
+                    }
                   }
                 }
               }
@@ -874,7 +972,8 @@
                     "type": {
                       "enum": [
                         "mcp-stdio",
-                        "mcp-resource"
+                        "mcp-resource",
+                        "mcp-http"
                       ]
                     }
                   }
@@ -905,7 +1004,10 @@
                 "transport": {
                   "properties": {
                     "type": {
-                      "const": "mcp-stdio"
+                      "enum": [
+                        "mcp-stdio",
+                        "mcp-http"
+                      ]
                     }
                   }
                 }
@@ -1152,7 +1254,8 @@
                       "type": {
                         "enum": [
                           "mcp-stdio",
-                          "mcp-resource"
+                          "mcp-resource",
+                          "mcp-http"
                         ]
                       }
                     }

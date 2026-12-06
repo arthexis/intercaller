@@ -32,7 +32,11 @@ for line in sys.stdin:
         initialized=True
         continue
     rid=req["id"]
-    if method=="initialize":
+    if method=="server/discover" and mode=="modern":
+        assert req["params"]["_meta"]["io.modelcontextprotocol/protocolVersion"]=="2026-07-28"
+        result={"supportedVersions":["2026-07-28"],"capabilities":{"tools":{}}}
+        initialized=True
+    elif method=="initialize":
         result={"protocolVersion":"2025-06-18" if mode=="downgrade" else
             ("2099-01-01" if mode=="version" else "2025-11-25"),
             "capabilities":{"tools":{}},"serverInfo":{"name":"fixture","version":"1"}}
@@ -66,4 +70,7 @@ for line in sys.stdin:
             result["content"]=[{"type":"text","text":"x"*70000}]
     else:
         raise SystemExit(2)
+    if mode=="modern":
+        assert req["params"]["_meta"]["io.modelcontextprotocol/clientCapabilities"]=={}
+        result["resultType"]="complete"
     send({"jsonrpc":"2.0","id":rid+1 if mode=="wrong-id" else rid,"result":result})

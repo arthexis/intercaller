@@ -294,3 +294,5 @@ from pathlib import Path
 calls=[json.loads(x) for x in Path("mcp-fixture/calls.jsonl").read_text().splitlines()]
 assert len([c for c in calls if c.get("method")=="tools/call"])==1,calls
 PY
+
+/usr/bin/python3 "$root/tests/native_http.py"

@@ -61,6 +61,17 @@ class MCPTests(unittest.TestCase):
         self.assertEqual(len(self.calls("notifications/initialized")),1)
         self.assertEqual(self.calls("tools/call"),[])
 
+    def test_modern_stdio(self):
+        self.mode("modern")
+        self.endpoint["protocol"]="2026-07-28"
+        s,fs=self.session()
+        status,h,detail=s.call(fs[0],1)
+        self.assertEqual((status,detail),(0,0))
+        self.assertEqual(s.call(fs[2],h),(0,5,0))
+        self.assertEqual(self.calls("initialize"),[])
+        self.assertEqual(len(self.calls("server/discover")),2)
+        self.assertEqual(len(self.calls("tools/call")),1)
+
     def test_lock_deterministic_and_append_only(self):
         a=lock(self.endpoint,self.selection)
         self.mode("reverse")

@@ -1,6 +1,8 @@
 """Bounded MCP stdio transport and reviewed tool lockfiles (handshake-era MCP)."""
 import argparse
 import copy
+import contextlib
+import http.client
 import os
 from pathlib import Path
 import re
@@ -28,7 +30,11 @@ def check(condition, message):
         raise ProtocolError(message)
 
 def validate_endpoint(endpoint):
-    ic.exact(endpoint, ("argv", "timeout_ms"))
+    if type(endpoint) is dict and "url" in endpoint:
+        from mcp_http import validate_http
+        return validate_http(endpoint)
+    ic.exact(endpoint, ("argv", "timeout_ms", "protocol") if "protocol" in endpoint else ("argv", "timeout_ms"))
+    check(endpoint.get("protocol","2025-11-25") in ("2025-11-25","2026-07-28"), "invalid stdio protocol")
     argv = endpoint["argv"]
     check(type(argv) is list and 1 <= len(argv) <= 16, "invalid endpoint argv")
     check(all(type(a) is str and 0 < len(a) <= 512 and a.isascii()
@@ -123,10 +129,15 @@ class Client:
         self.messages = 0
         self.version = None
         self.changed = False
+        self.modern = transport.endpoint.get("protocol") == "2026-07-28"
 
     def request(self, method, params):
         self.seq += 1
         rid = self.seq
+        if self.modern:
+            params=dict(params,_meta={"io.modelcontextprotocol/protocolVersion":"2026-07-28",
+                "io.modelcontextprotocol/clientInfo":{"name":"intercaller","version":"0.1"},
+                "io.modelcontextprotocol/clientCapabilities":{}})
         self.transport.send({"jsonrpc":"2.0","id":rid,"method":method,"params":params})
         while True:
             msg = self.transport.receive()
@@ -136,6 +147,7 @@ class Client:
             if "method" in msg:
                 # No sampling, elicitation, roots or other reverse capabilities.
                 if "id" in msg:
+                    check(not self.modern, "reverse requests unsupported in stateless protocol")
                     check(type(msg["id"]) in (int,str), "invalid server request ID")
                     self.transport.send({"jsonrpc":"2.0","id":msg["id"],
                         "error":{"code":-32601,"message":"Client method not supported"}})
@@ -147,9 +159,19 @@ class Client:
             check(("error" in msg) != ("result" in msg), "invalid response")
             check("error" not in msg, "MCP request error")
             check(type(msg["result"]) is dict, "expected MCP result object")
+            check(msg["result"].get("resultType","complete" if not self.modern else None) == "complete",
+                  "unsupported incomplete or extension result; no replay")
             return msg["result"]
 
     def initialize(self):
+        if self.modern:
+            result=self.request("server/discover",{})
+            versions=result.get("supportedVersions")
+            check(type(versions) is list and "2026-07-28" in versions,"unsupported modern version")
+            caps=result.get("capabilities")
+            check(type(caps) is dict and type(caps.get("tools")) is dict,"tools capability missing")
+            self.version="2026-07-28"
+            return
         result = self.request("initialize",{"protocolVersion":VERSIONS[0],
             "capabilities":{},"clientInfo":{"name":"intercaller","version":"0.1"}})
         self.version = result.get("protocolVersion")
@@ -157,6 +179,8 @@ class Client:
         caps = result.get("capabilities")
         check(type(caps) is dict and type(caps.get("tools")) is dict, "tools capability missing")
         check(type(result.get("serverInfo")) is dict, "serverInfo missing")
+        if hasattr(self.transport,"set_version"):
+            self.transport.set_version(self.version)
         self.transport.send({"jsonrpc":"2.0","method":"notifications/initialized"})
 
     def list_tools(self):
@@ -186,6 +210,57 @@ class Client:
     def call_tool(self, name, arguments):
         check(not self.changed,"tool catalog changed before call")
         return self.request("tools/call",{"name":name,"arguments":arguments})
+
+def open_transport(endpoint):
+    if "url" in endpoint:
+        from mcp_http import Http
+        return Http(endpoint)
+    return Stdio(endpoint)
+
+class EndpointPool:
+    """Reuse legacy HTTP logical sessions within one INTERCAL execution only."""
+    def __init__(self):
+        self.sessions={}
+
+    @contextlib.contextmanager
+    def borrow(self,endpoint):
+        if "url" not in endpoint or endpoint.get("protocol") == "2026-07-28":
+            with open_transport(endpoint) as transport:
+                client=Client(transport)
+                client.initialize()
+                yield client
+            return
+        from mcp_http import credential
+        key=ic.fingerprint(endpoint)
+        client=self.sessions.get(key)
+        if client is not None and client.transport.token != credential(endpoint["credential_file"]):
+            self.sessions.pop(key)
+            client.transport.close()
+            client=None
+        if client is None:
+            transport=open_transport(endpoint)
+            try:
+                transport.__enter__()
+                client=Client(transport)
+                client.initialize()
+                self.sessions[key]=client
+            except BaseException:
+                transport.close()
+                raise
+        else:
+            client.transport.reset()
+            client.messages=0
+        try:
+            yield client
+        except BaseException:
+            self.sessions.pop(key,None)
+            client.transport.close()
+            raise
+
+    def close(self):
+        for client in self.sessions.values():
+            client.transport.close()
+        self.sessions.clear()
 
 def validator(schema):
     # No external schema fetches, even from untrusted server descriptors.
@@ -241,7 +316,7 @@ def validate_result(schema, result):
               "output violates locked schema")
     return result
 
-def invoke(t, value, table):
+def invoke(t, value, table, pool=None):
     # Presets allow arbitrary bounded JSON arguments, explicitly reviewed in the lock.
     args = t["presets"].get(str(value))
     if args is None:
@@ -253,14 +328,16 @@ def invoke(t, value, table):
     except (ValueError,TypeError,KeyError,RecursionError):
         return ic.INVALID,0,0
     try:
-        with Stdio(t["endpoint"]) as transport:
-            client = Client(transport)
-            client.initialize()
+        owned = pool is None
+        pool = pool or EndpointPool()
+        with pool.borrow(t["endpoint"]) as client:
             tools = client.list_tools()
             name = t["contract"]["name"]
-            check(name in tools and contract(tools[name]) == t["contract"],
+            check(name in tools and ic.canonical(contract(tools[name])) == ic.canonical(t["contract"]),
                   "locked tool schema drift")
             result = validate_result(t["contract"]["outputSchema"],client.call_tool(name,args))
+        if owned:
+            pool.close()
         table.replace(handle,"mcp_result",{"result":result,"tool":name,
             "endpoint":ic.fingerprint(t["endpoint"])})
         return ic.OK,handle,0
@@ -268,8 +345,10 @@ def invoke(t, value, table):
         status = ic.TIMEOUT
     except OSError:
         status = ic.UNAVAILABLE
-    except (ValueError,TypeError,KeyError,RecursionError):
+    except (ValueError,TypeError,KeyError,RecursionError,http.client.HTTPException):
         status = ic.FAILED
+    if owned:
+        pool.close()
     table.entries.pop(handle,None)
     return status,0,3 if status == ic.FAILED else 0
 
@@ -289,6 +368,14 @@ def helper(t, value, table):
             data = data[int(key)]
         else:
             raise ProtocolError("invalid JSON pointer")
+    op=t["operation"]
+    if op == "type":
+        return ic.OK,{type(None):0,bool:1,int:2,float:3,str:4,list:5,dict:6}[type(data)],0
+    if op == "length":
+        check(type(data) in (str,list,dict),"length requires collection or string")
+        return ic.OK,len(data),0
+    if op == "subtree":
+        return ic.OK,table.add("mcp_result",{"result":data,"tool":entry["tool"],"endpoint":entry["endpoint"]}),0
     if type(data) is bool:
         data = int(data)
     check(ic.uint(data,4294967295),"projection is not uint32")
@@ -304,11 +391,11 @@ def lock(endpoint, selection, previous=None):
         check(previous["provider"] == "mcp","not an MCP lock")
         for f in previous["functions"]:
             t = f["transport"]
-            if t["type"] == "mcp-stdio":
+            if t["type"] in ("mcp-stdio","mcp-http"):
                 check(t["endpoint"] == endpoint,"locked endpoint changed")
                 old[t["contract"]["name"]] = f
         check(set(old) <= set(selection),"removing locked tools requires a new lock")
-    with Stdio(endpoint) as transport:
+    with open_transport(endpoint) as transport:
         client = Client(transport)
         client.initialize()
         tools = client.list_tools()
@@ -322,14 +409,14 @@ def lock(endpoint, selection, previous=None):
         c = contract(tools[name])
         if name in old:
             label = old[name]["label"]
-            check(old[name]["transport"]["contract"] == c,"locked schema drift")
+            check(ic.canonical(old[name]["transport"]["contract"]) == ic.canonical(c),"locked schema drift")
         else:
             label = next(i for i in range(TOOL_MIN,TOOL_MAX+1) if i not in used)
             used.add(label)
         f = {"name":"mcp_"+str(label),"label":label,
             "argument":{"register":":1","min":1,"max":4294967295},"result":":8",
             "permission":selected["permission"],
-            "transport":{"type":"mcp-stdio","endpoint":endpoint,"contract":c,
+            "transport":{"type":"mcp-http" if "url" in endpoint else "mcp-stdio","endpoint":endpoint,"contract":c,
                          "presets":selected["presets"]}}
         ic.validate_function(f,"mcp")
         for args in selected["presets"].values():
@@ -352,8 +439,8 @@ def main():
         # Discovery writes no grants; do not overwrite a prior reviewed lock.
         with args.output.open("x",encoding="utf-8") as stream:
             stream.write(ic.canonical(result)+"\n")
-    except (OSError,ValueError,TypeError,KeyError,RecursionError) as exc:
-        parser.exit(2,"MCP lock creation failed: "+str(exc)+"\n")
+    except (OSError,ValueError,TypeError,KeyError,RecursionError,http.client.HTTPException):
+        parser.exit(2,"MCP lock creation failed; check endpoint, credentials and schema\n")
 
 if __name__=="__main__":
     main()
