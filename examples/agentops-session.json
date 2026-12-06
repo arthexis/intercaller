@@ -14,7 +14,7 @@
       "permission": "execute",
       "transport": {
         "type": "agentops-session",
-        "executable": "/home/example/.local/bin/agent",
+        "executable": "/REVIEW_REQUIRED/bin/agent",
         "operation": "submit",
         "timeout_ms": 5000,
         "presets": {
@@ -38,7 +38,7 @@
       "permission": "read",
       "transport": {
         "type": "agentops-session",
-        "executable": "/home/example/.local/bin/agent",
+        "executable": "/REVIEW_REQUIRED/bin/agent",
         "operation": "adopt",
         "timeout_ms": 5000,
         "presets": {
@@ -58,7 +58,7 @@
       "permission": "read",
       "transport": {
         "type": "agentops-session",
-        "executable": "/home/example/.local/bin/agent",
+        "executable": "/REVIEW_REQUIRED/bin/agent",
         "operation": "status",
         "timeout_ms": 5000
       }
@@ -75,7 +75,7 @@
       "permission": "read",
       "transport": {
         "type": "agentops-session",
-        "executable": "/home/example/.local/bin/agent",
+        "executable": "/REVIEW_REQUIRED/bin/agent",
         "operation": "wait",
         "timeout_ms": 5000
       }
@@ -92,7 +92,7 @@
       "permission": "execute",
       "transport": {
         "type": "agentops-session",
-        "executable": "/home/example/.local/bin/agent",
+        "executable": "/REVIEW_REQUIRED/bin/agent",
         "operation": "cancel",
         "timeout_ms": 5000
       }
@@ -109,7 +109,7 @@
       "permission": "read",
       "transport": {
         "type": "agentops-session",
-        "executable": "/home/example/.local/bin/agent",
+        "executable": "/REVIEW_REQUIRED/bin/agent",
         "operation": "release",
         "timeout_ms": 5000
       }

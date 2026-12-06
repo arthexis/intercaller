@@ -14,7 +14,7 @@
       "permission": "read",
       "transport": {
         "type": "agentops",
-        "executable": "/home/example/.local/bin/agent",
+        "executable": "/REVIEW_REQUIRED/bin/agent",
         "operation": "task_status",
         "tasks": {
           "1": "00000000000000000000000000000000"
@@ -34,7 +34,7 @@
       "permission": "read",
       "transport": {
         "type": "agentops",
-        "executable": "/home/example/.local/bin/agent",
+        "executable": "/REVIEW_REQUIRED/bin/agent",
         "operation": "task_wait",
         "tasks": {
           "1": "00000000000000000000000000000000"

@@ -14,7 +14,7 @@
       "permission": "execute",
       "transport": {
         "type": "lcd-sound",
-        "executable": "/home/example/.local/bin/gway-lcd-sound",
+        "executable": "/REVIEW_REQUIRED/bin/gway-lcd-sound",
         "operation": "named",
         "presets": {
           "1": "ok",
@@ -43,7 +43,7 @@
       "permission": "execute",
       "transport": {
         "type": "lcd-sound",
-        "executable": "/home/example/.local/bin/gway-lcd-sound",
+        "executable": "/REVIEW_REQUIRED/bin/gway-lcd-sound",
         "operation": "publish",
         "presets": {
           "1": {
@@ -70,7 +70,7 @@
       "permission": "execute",
       "transport": {
         "type": "lcd-sound",
-        "executable": "/home/example/.local/bin/gway-lcd-sound",
+        "executable": "/REVIEW_REQUIRED/bin/gway-lcd-sound",
         "operation": "sequence",
         "presets": {
           "1": [

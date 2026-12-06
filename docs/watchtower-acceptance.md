@@ -71,7 +71,8 @@ are rejected.
    The helper assumes trusted ancestor directories and same-UID processes.
    It does not acquire, refresh or revoke tokens.
 3. Copy examples/watchtower/endpoint.json into the private directory and
-   replace REVIEW_REQUIRED with the actual owner-private token file path.
+   replace the example.invalid URL with the approved endpoint and
+   REVIEW_REQUIRED with the actual owner-private token file path.
    Review examples/watchtower/read-selection.json. The read scope test only
    selects agentops__status (explicit example-node) and odoo__crm_stage_list
    (limit=1, node omitted). Do not select LCD-Sound status, opportunity
