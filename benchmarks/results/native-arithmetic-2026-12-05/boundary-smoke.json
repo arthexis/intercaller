@@ -1,0 +1,169 @@
+{
+  "revision": "48f74030fed7cedf043612b90bd30492eb2016f0",
+  "platform": "aarch64",
+  "load_average": [
+    2.451171875,
+    2.58447265625,
+    2.8603515625
+  ],
+  "case": "arithmetic",
+  "compiler_sha256": "027b52b93cd4f806a3e335ce47bc4a45dc3d481a8f61d2b67ec92766ca824e05",
+  "syslib_sha256": "f538fb6d91706e7a5b87fb1e296c9c7b5eb94c9e5bd2b390d27b708c4aff9469",
+  "syslibc_sha256": "0151b31436e97273b9f0222caca10e5b02f19d1e86094281cfaf26cdbd52fcf0",
+  "results": [
+    {
+      "implementation": "c",
+      "iterations": 500,
+      "samples": [
+        {
+          "wall_ns": 6702745,
+          "max_rss_kib": 1184,
+          "cpu_seconds": 0.002325
+        }
+      ],
+      "median_cpu_seconds": 0.002325,
+      "median_wall_ns": 6702745
+    },
+    {
+      "implementation": "cpython",
+      "iterations": 500,
+      "samples": [
+        {
+          "wall_ns": 77880151,
+          "max_rss_kib": 8684,
+          "cpu_seconds": 0.076798
+        }
+      ],
+      "median_cpu_seconds": 0.076798,
+      "median_wall_ns": 77880151
+    },
+    {
+      "implementation": "stock",
+      "iterations": 500,
+      "samples": [
+        {
+          "wall_ns": 4127699,
+          "max_rss_kib": 1164,
+          "cpu_seconds": 0.003629
+        }
+      ],
+      "median_cpu_seconds": 0.003629,
+      "median_wall_ns": 4127699
+    },
+    {
+      "implementation": "pool",
+      "iterations": 500,
+      "samples": [
+        {
+          "wall_ns": 3877810,
+          "max_rss_kib": 1164,
+          "cpu_seconds": 0.003629
+        }
+      ],
+      "median_cpu_seconds": 0.003629,
+      "median_wall_ns": 3877810
+    },
+    {
+      "implementation": "select",
+      "iterations": 500,
+      "samples": [
+        {
+          "wall_ns": 4360514,
+          "max_rss_kib": 1164,
+          "cpu_seconds": 0.004035
+        }
+      ],
+      "median_cpu_seconds": 0.004035,
+      "median_wall_ns": 4360514
+    },
+    {
+      "implementation": "combined",
+      "iterations": 500,
+      "samples": [
+        {
+          "wall_ns": 7631507,
+          "max_rss_kib": 1288,
+          "cpu_seconds": 0.003237
+        }
+      ],
+      "median_cpu_seconds": 0.003237,
+      "median_wall_ns": 7631507
+    },
+    {
+      "implementation": "lowered",
+      "iterations": 500,
+      "samples": [
+        {
+          "wall_ns": 6591374,
+          "max_rss_kib": 1148,
+          "cpu_seconds": 0.003347
+        }
+      ],
+      "median_cpu_seconds": 0.003347,
+      "median_wall_ns": 6591374
+    },
+    {
+      "implementation": "lowered-combined",
+      "iterations": 500,
+      "samples": [
+        {
+          "wall_ns": 2789787,
+          "max_rss_kib": 1164,
+          "cpu_seconds": 0.002446
+        }
+      ],
+      "median_cpu_seconds": 0.002446,
+      "median_wall_ns": 2789787
+    },
+    {
+      "implementation": "upstream-syslibc",
+      "iterations": 500,
+      "samples": [
+        {
+          "wall_ns": 2894862,
+          "max_rss_kib": 1352,
+          "cpu_seconds": 0.002021
+        }
+      ],
+      "median_cpu_seconds": 0.002021,
+      "median_wall_ns": 2894862
+    }
+  ],
+  "contracts": [
+    {
+      "fixture": "boundary",
+      "variant": "stock",
+      "lines": 264,
+      "lowered_sites": 0
+    },
+    {
+      "fixture": "boundary",
+      "variant": "combined",
+      "lines": 264,
+      "lowered_sites": 0
+    },
+    {
+      "fixture": "boundary",
+      "variant": "native",
+      "lines": 264,
+      "lowered_sites": 22
+    },
+    {
+      "fixture": "boundary",
+      "variant": "native-combined",
+      "lines": 264,
+      "lowered_sites": 22
+    },
+    {
+      "fixture": "boundary",
+      "variant": "forced-fallback",
+      "lines": 264,
+      "lowered_sites": 22
+    },
+    {
+      "fixture": "admission",
+      "rejected": 9
+    }
+  ],
+  "lowered_sites": 3
+}

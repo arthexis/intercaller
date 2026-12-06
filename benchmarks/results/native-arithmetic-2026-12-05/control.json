@@ -1,0 +1,70 @@
+{
+  "revision": "955a33cdb24015e25f32373f2933730b2ac93b9e",
+  "platform": "aarch64",
+  "load_average": [
+    4.2021484375,
+    3.48828125,
+    3.16455078125
+  ],
+  "case": "arithmetic",
+  "compiler_sha256": "027b52b93cd4f806a3e335ce47bc4a45dc3d481a8f61d2b67ec92766ca824e05",
+  "syslib_sha256": "f538fb6d91706e7a5b87fb1e296c9c7b5eb94c9e5bd2b390d27b708c4aff9469",
+  "syslibc_sha256": "0151b31436e97273b9f0222caca10e5b02f19d1e86094281cfaf26cdbd52fcf0",
+  "results": [],
+  "contracts": [
+    {
+      "fixture": "ignored.i",
+      "variants": [
+        "stock",
+        "combined"
+      ],
+      "returncode": 0,
+      "stdout": "0\n99\n88\n0\n1\n",
+      "diagnostics": []
+    },
+    {
+      "fixture": "overflow.i",
+      "variants": [
+        "stock",
+        "combined"
+      ],
+      "returncode": 0,
+      "stdout": "",
+      "diagnostics": [
+        "ICL000I\t\t(1999)\tDOUBLE OR SINGLE PRECISION OVERFLOW"
+      ]
+    },
+    {
+      "fixture": "come-from.i",
+      "variants": [
+        "stock",
+        "combined"
+      ],
+      "returncode": 0,
+      "stdout": "123\n",
+      "diagnostics": []
+    },
+    {
+      "fixture": "abstain.i",
+      "variants": [
+        "stock",
+        "combined"
+      ],
+      "returncode": 180,
+      "stdout": "",
+      "diagnostics": [
+        "ICL436I\tTHROW STICK BEFORE RETRIEVING!"
+      ]
+    },
+    {
+      "fixture": "next-resume.i",
+      "variants": [
+        "stock",
+        "combined"
+      ],
+      "returncode": 0,
+      "stdout": "25\n",
+      "diagnostics": []
+    }
+  ]
+}

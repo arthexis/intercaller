@@ -1,0 +1,24 @@
+{
+  "revision": "955a33cdb24015e25f32373f2933730b2ac93b9e",
+  "platform": "aarch64",
+  "load_average": [
+    5.349609375,
+    3.8095703125,
+    3.2783203125
+  ],
+  "case": "arithmetic",
+  "compiler_sha256": "027b52b93cd4f806a3e335ce47bc4a45dc3d481a8f61d2b67ec92766ca824e05",
+  "syslib_sha256": "f538fb6d91706e7a5b87fb1e296c9c7b5eb94c9e5bd2b390d27b708c4aff9469",
+  "syslibc_sha256": "0151b31436e97273b9f0222caca10e5b02f19d1e86094281cfaf26cdbd52fcf0",
+  "results": [],
+  "contracts": [
+    {
+      "fixture": "permute.i",
+      "variants": [
+        "stock",
+        "combined"
+      ],
+      "lines": 5040
+    }
+  ]
+}

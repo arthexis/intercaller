@@ -45,10 +45,20 @@ jobs:
           include=$(dirname "$(dpkg -L intercal | grep '/abcess.h$' | head -1)")
           lib=$(dirname "$(dpkg -L intercal | grep '/libick.a$' | head -1)")
           /usr/bin/python3 benchmarks/upstream/pool_bench.py --smoke --repeats 1 --source "$RUNNER_TEMP/upstream" --include "$include" --lib "$lib" --output upstream-runtime.json
+          syslib=$(dpkg -L intercal | grep '/share/ick-[^/]*/syslib.i$' | head -1)
+          test -f "$syslib"
+          for part in boundary control backtracking; do
+            /usr/bin/python3 benchmarks/upstream/native_arithmetic.py --source "$RUNNER_TEMP/upstream" --syslib "$syslib" --include "$include" --lib "$lib" --contract-only "$part" --output "native-$part.json"
+          done
+          for case in arithmetic alias; do
+            /usr/bin/python3 benchmarks/upstream/native_arithmetic.py --source "$RUNNER_TEMP/upstream" --syslib "$syslib" --include "$include" --lib "$lib" --case "$case" --smoke --repeats 1 --output "native-$case.json"
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: upstream-runtime
-          path: upstream-runtime.json
+          path: |
+            upstream-runtime.json
+            native-*.json
   bookworm-local-toolchain:
     strategy:
       fail-fast: false

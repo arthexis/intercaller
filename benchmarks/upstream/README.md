@@ -70,3 +70,11 @@ and reverse-assignment tests remain desirable before upstream submission.
 
 The patch modifies GPL-2.0-or-later C-INTERCAL code; it is offered under
 the same terms as upstream cesspool.c. No upstream source is vendored.
+
+## Native arithmetic research
+
+See [results and scope](../results/native-arithmetic-2026-12-05/README.md).
+Run native_arithmetic.py with --source, --syslib, --include, --lib,
+--output and --case arithmetic or alias. The guarded lowering is
+restricted to known templates, not wired into the compiler or runtime.
+Use --contract-only boundary, control or backtracking for bounded tests.
