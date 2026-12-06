@@ -1,0 +1,22 @@
+# Experimental client-side IDE
+
+Related to #30 and c-intercal #20. This is an additive build target, not a replacement
+for the ordinary native CLI or local IDE. The static site reuses the existing editor,
+compile-on-edit, diagnostics, stdin, Run and Stop UI.
+
+Emscripten builds the actual C-INTERCAL compiler (C emitter). Browsercc 0.1.1
+runs Clang/LLD in WebAssembly to compile that C against the prebuilt WASI runtime.
+Browser WASI shim 0.4.2 runs a fresh module instance with explicit stdin/stdout.
+No compiler RPC, live providers, credentials, deployment, or containers. Build-time
+dependencies are pinned; the page fetches local static assets only.
+
+The initial scope is ordinary INTERCAL, not external C bindings or full language
+coverage. A Worker handles compile and run, Stop terminates it, and a 60-second
+prototype deadline bounds the entire job. One exact-source module is cached.
+Runtime memory is limited; LLVM itself is a large download (about 95 MB uncompressed
+for compiler, linker and sysroot). Cold initialization and edit latency must be
+measured before setting performance targets. Full license and provenance review
+of the LLVM/sysroot distribution is required before publishing the bundle.
+
+Reproduction: see wasm/experimental-ci.yml; the CI server is static GET-only,
+temporary, and never compiles source on the host. The native backend is unchanged.

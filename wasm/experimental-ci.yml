@@ -1,0 +1,41 @@
+name: Browser WebAssembly prototype
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  browser-wasm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-18 llvm-18 python3-jsonschema python3-venv
+          python3 -m venv --system-site-packages "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/python" -m pip install --disable-pip-version-check --no-deps websockets==10.4
+      - name: Pinned Emscripten SDK
+        run: |
+          git clone --quiet https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          git -C "$RUNNER_TEMP/emsdk" checkout --quiet --detach c0bb220cb6e6f4e0fabb6f6db9efd53390ef5e56
+          "$RUNNER_TEMP/emsdk/emsdk" install 4.0.23
+          "$RUNNER_TEMP/emsdk/emsdk" activate 4.0.23
+      - name: Prepare static assets
+        run: |
+          mkdir -p "$RUNNER_TEMP/packs" "$RUNNER_TEMP/site"
+          (cd "$RUNNER_TEMP/packs"; npm pack --ignore-scripts browsercc@0.1.1 @bjorn3/browser_wasi_shim@0.4.2)
+          wasm/stage.sh "$RUNNER_TEMP/site" "$RUNNER_TEMP/packs"
+          git clone --quiet https://github.com/arthexis/c-intercal.git "$RUNNER_TEMP/c-intercal"
+          git -C "$RUNNER_TEMP/c-intercal" checkout --quiet --detach "$(cat wasm/compiler-revision)"
+          "$RUNNER_TEMP/c-intercal/ci/build.sh" "$RUNNER_TEMP/build" > "$RUNNER_TEMP/build.log" 2>&1 || { tail -80 "$RUNNER_TEMP/build.log"; exit 1; }
+          source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          "$RUNNER_TEMP/c-intercal/wasm/build.sh" "$RUNNER_TEMP/build/candidate" "$RUNNER_TEMP/site/vendor/browsercc/sysroot.tar" "$RUNNER_TEMP/site"
+          du -sh "$RUNNER_TEMP/site" "$RUNNER_TEMP/site/vendor/browsercc"
+      - name: Real browser compile, link and run without server execution
+        run: |
+          browser=$(command -v google-chrome || command -v chromium)
+          "$RUNNER_TEMP/venv/bin/python" wasm/browser_test.py "$RUNNER_TEMP/site" "$browser"
