@@ -240,8 +240,7 @@ async def benchmark(page, compiler, cold, warm):
 
 async def run(args):
     with browser(args.browser) as ws:
-        # Bound the handshake independently of websockets version: Ubuntu
-        # 22.04 ships 9.x, which doesn't support the open_timeout keyword.
+        # Bound the handshake explicitly; use websockets >=10.4 on Python 3.10+.
         conn = await asyncio.wait_for(websockets.connect(ws,max_size=2**20,close_timeout=1),timeout=5)
         try:
             page=Page(conn)

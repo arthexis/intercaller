@@ -109,21 +109,25 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install isolated IDE test prerequisites
-        run: sudo apt-get update && sudo apt-get install -y intercal bubblewrap python3-websockets python3-jsonschema
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y intercal bubblewrap python3-venv python3-jsonschema
+          /usr/bin/python3 -m venv "$RUNNER_TEMP/ide-venv"
+          "$RUNNER_TEMP/ide-venv/bin/python" -m pip install --disable-pip-version-check --no-deps websockets==10.4
       - name: Native and browser acceptance (normal sandbox)
         run: |
           set -eu
           compiler=/usr/bin/ick
           browser=$(command -v google-chrome || command -v chromium)
           /usr/bin/python3 tests/ide_native.py --compiler "$compiler"
-          /usr/bin/python3 tests/ide_browser.py --compiler "$compiler" --browser "$browser"
+          "$RUNNER_TEMP/ide-venv/bin/python" tests/ide_browser.py --compiler "$compiler" --browser "$browser"
       - name: Sample backend and browser latency
         run: |
           set -eu
           compiler=/usr/bin/ick
           browser=$(command -v google-chrome || command -v chromium)
           /usr/bin/python3 tests/ide_backend_benchmark.py --compiler "$compiler" --cold 3 --warm 5 > ide-backend.json
-          /usr/bin/python3 tests/ide_browser.py --compiler "$compiler" --browser "$browser" --benchmark --cold 3 --warm 5 > ide-browser.json
+          "$RUNNER_TEMP/ide-venv/bin/python" tests/ide_browser.py --compiler "$compiler" --browser "$browser" --benchmark --cold 3 --warm 5 > ide-browser.json
           cat ide-backend.json ide-browser.json
       - uses: actions/upload-artifact@v4
         with:
