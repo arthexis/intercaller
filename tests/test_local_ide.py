@@ -1,10 +1,12 @@
 import http.client
+from pathlib import Path
+import tempfile
 import json
 import re
 import sys
 import threading
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import local_ide as ide
 
@@ -18,7 +20,8 @@ class InputTests(unittest.TestCase):
         self.assertEqual(ide.validated(payload()), payload())
         for p in (payload(mode="shell"), payload(id="wrong"), payload(source=""),
                   payload(source="x"*(ide.MAX_SOURCE+1)), payload(stdin="x"*(ide.MAX_INPUT+1)),
-                  payload(source="\x00"), payload(compiler="/bin/sh")):
+                  payload(source="\x00"), payload(compiler="/bin/sh"),
+                  payload(profile="live"), payload(profile="synthetic",manifest="/tmp/other.json")):
             with self.subTest(keys=list(p)), self.assertRaises(ValueError):
                 ide.validated(p)
 
@@ -36,6 +39,20 @@ class InputTests(unittest.TestCase):
         cancelled = threading.Event()
         cancelled.set()
         self.assertEqual(execute("raise Exception()", cancel=cancelled)["status"], "stopped")
+
+    def test_fixed_synthetic_grant(self):
+        import intercaller as ic
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            with patch.object(ide, "bounded", return_value={"status": "finished", "exit_code": 0}) as invoke:
+                ide.prepare_synthetic(work, threading.Event(), ["sandbox"])
+            functions = ic.registry([work/"identity.json"])
+            self.assertEqual(len(functions), 1)
+            self.assertEqual(functions[0]["transport"], {"type":"mock","operation":"identity"})
+            self.assertEqual(ic.policy(work/"policy.json"), {str(functions[0]["label"]):ic.grant_for(functions[0])})
+            self.assertEqual(invoke.call_args.args[0], ["sandbox", "/usr/bin/python3", "-I", "-B",
+                "/work/intercaller.py", "generate", "/work/identity.json", "--policy",
+                "/work/policy.json", "-o", "/work/bindings.c"])
 
     def test_invalid_compiler(self):
         with self.assertRaises((ValueError, OSError)):
