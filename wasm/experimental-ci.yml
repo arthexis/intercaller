@@ -34,8 +34,13 @@ jobs:
           "$RUNNER_TEMP/c-intercal/ci/build.sh" "$RUNNER_TEMP/build" > "$RUNNER_TEMP/build.log" 2>&1 || { tail -80 "$RUNNER_TEMP/build.log"; exit 1; }
           source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
           "$RUNNER_TEMP/c-intercal/wasm/build.sh" "$RUNNER_TEMP/build/candidate" "$RUNNER_TEMP/site/vendor/browsercc/sysroot.tar" "$RUNNER_TEMP/site"
-          du -sh "$RUNNER_TEMP/site" "$RUNNER_TEMP/site/vendor/browsercc"
+          python3 wasm/asset_sizes.py "$RUNNER_TEMP/site" | tee "$RUNNER_TEMP/wasm-sizes.json"
       - name: Real browser compile, link and run without server execution
         run: |
           browser=$(command -v google-chrome || command -v chromium)
-          "$RUNNER_TEMP/venv/bin/python" wasm/browser_test.py "$RUNNER_TEMP/site" "$browser"
+          "$RUNNER_TEMP/venv/bin/python" wasm/browser_test.py "$RUNNER_TEMP/site" "$browser" | tee "$RUNNER_TEMP/wasm-browser.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-wasm-measurements
+          path: ${{ runner.temp }}/wasm-*.json

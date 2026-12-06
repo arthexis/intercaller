@@ -14,8 +14,10 @@ The initial scope is ordinary INTERCAL, not external C bindings or full language
 coverage. A Worker handles compile and run, Stop terminates it, and a 60-second
 prototype deadline bounds the entire job. One exact-source module is cached.
 Runtime memory is limited; LLVM itself is a large download (about 95 MB uncompressed
-for compiler, linker and sysroot). Cold initialization and edit latency must be
-measured before setting performance targets. Full license and provenance review
+for compiler, linker and sysroot). CI measures three fresh Chromium profiles, ten distinct warm edits (including
+250 ms debounce), and ten same-source cached runs. Report median, nearest-rank
+p95, maximum and raw samples. The asset report counts exact raw and estimated
+gzip bytes (not network transfer). Full license and provenance review
 of the LLVM/sysroot distribution is required before publishing the bundle.
 
 Reproduction: see wasm/experimental-ci.yml; the CI server is static GET-only,
