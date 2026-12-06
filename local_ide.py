@@ -141,8 +141,9 @@ def validated(payload):
 class Runner:
     def __init__(self, compiler):
         self.mounts, self.ick = compiler_mount(compiler)
-        self.lock = threading.Lock()
+        self.lock = threading.Condition()
         self.active = None
+        self.closed = False
 
     def preflight(self):
         with tempfile.TemporaryDirectory(prefix="intercaller-ide-") as tmp:
@@ -158,10 +159,19 @@ class Runner:
             self.active[1].set()
             return True
 
+    def close(self):
+        with self.lock:
+            self.closed = True
+            if self.active is not None:
+                self.active[1].set()
+            self.lock.wait_for(lambda: self.active is None, timeout=3)
+
     def job(self, payload):
         p = validated(payload)
         cancel = threading.Event()
         with self.lock:
+            if self.closed:
+                return {"status": "unavailable"}
             if self.active is not None:
                 return {"status": "busy"}
             self.active = (p["id"], cancel)
@@ -191,6 +201,7 @@ class Runner:
         finally:
             with self.lock:
                 self.active = None
+                self.lock.notify_all()
 
 
 PAGE = """<!doctype html><html lang="en"><meta charset="utf-8">
@@ -304,7 +315,27 @@ def server(runner, port=0):
                 return
             self.reply(200, json.dumps(result))
 
-    httpd = http.server.ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    class LocalServer(http.server.ThreadingHTTPServer):
+        # Bound HTTP workers independently of the one active compiler job.
+        slots = threading.BoundedSemaphore(8)
+
+        def process_request(self, request, client_address):
+            if not self.slots.acquire(blocking=False):
+                self.shutdown_request(request)
+                return
+            try:
+                super().process_request(request, client_address)
+            except BaseException:
+                self.slots.release()
+                raise
+
+        def process_request_thread(self, request, client_address):
+            try:
+                super().process_request_thread(request, client_address)
+            finally:
+                self.slots.release()
+
+    httpd = LocalServer(("127.0.0.1", port), Handler)
     httpd.host = "127.0.0.1:"+str(httpd.server_address[1])
     return httpd
 
@@ -327,6 +358,8 @@ def main():
                 httpd.serve_forever()
             except KeyboardInterrupt:
                 pass
+            finally:
+                runner.close()
     except (ValueError, RuntimeError, OSError):
         parser.exit(1, "Compiler or required Linux isolation unavailable. No unsandboxed execution.\n")
 
