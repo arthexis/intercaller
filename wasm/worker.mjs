@@ -49,7 +49,7 @@ async function job(data){
         const result=await compile({source:generated,fileName:"program.c",
             flags:["--target=wasm32-wasi","-std=gnu11","-O0","-fno-common","-fwasm-exceptions",
                 "-mllvm","-wasm-enable-sjlj","-DICK_HAVE_STDINT_H=1","-I/ick-runtime",
-                "-L/ick-runtime","-lick","-lsetjmp","-Wl,--max-memory=268435456"],
+                "-L/ick-runtime","-lick","-lsetjmp","-lwasi-emulated-signal","-Wl,--max-memory=268435456"],
             extraFiles:await runtime});
         if(result.compileOutput)diag.line(result.compileOutput);
         if(!result.module)return {status:"compile_failed",compile:report("",diag.get(),begin,1)};
