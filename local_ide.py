@@ -143,19 +143,35 @@ def validated(payload):
         raise ValueError("Invalid job")
     return payload
 
-def prepare_synthetic(path, cancel, prefix, selected, grants):
-    """Copy only selected reviewed bindings and existing grant authority."""
-    import intercaller as ic
-    if selected != [autoload.IDENTITY] or grants.get("4800") != ic.grant_for(autoload.IDENTITY):
-        raise ValueError("Unexpected synthetic selection or grant")
-    for name in ("intercaller.py", "native_bridge.h"):
-        shutil.copyfile(ROOT / name, path / name)
-    (path / "identity.json").write_text(ic.canonical({"version": 1, "provider": "demo",
-        "functions": [{k: v for k, v in f.items() if k != "provider"} for f in selected]}), encoding="utf-8")
-    (path / "policy.json").write_text(ic.canonical({"version": 1, "grants": {"4800": grants["4800"]}}), encoding="utf-8")
-    return bounded(prefix + ["/usr/bin/python3", "-I", "-B", "/work/intercaller.py",
-                             "generate", "/work/identity.json", "--policy", "/work/policy.json",
-                             "-o", "/work/bindings.c"], cancel, 3)
+class SyntheticCache:
+    """One in-memory preprocessed binding; never cache grants or job artifacts."""
+    def __init__(self, include):
+        self.include = include
+        self.key = None
+        self.data = None
+
+    def prepare(self, path, cancel, prefix, selected, grants):
+        source = autoload.native_identity_source(selected, grants)
+        # Only immutable per-Runner compiler layout is eligible for reuse.
+        # The cached bytes are the raw GCC preprocessor output, NOT the .cio
+        # mutated by C-INTERCAL's per-program prelink symbol numbering.
+        key = source
+        (path / "bindings.c").write_text(source, encoding="ascii")
+        if self.include is None:
+            return None, "bindings.c", False
+        if self.key == key and self.data is not None:
+            (path / "bindings.cio").write_bytes(self.data)
+            return None, "bindings.cio", True
+        result = bounded(prefix + ["/usr/bin/gcc", "--std=c89", "-E",
+            "-DICK_HAVE_STDINT_H=1", "-I"+self.include, "-x", "c",
+            "bindings.c", "-o", "bindings.cio"], cancel, 3)
+        if result["status"] != "finished" or result["exit_code"] != 0:
+            return result, None, False
+        data = (path / "bindings.cio").read_bytes()
+        if len(data) > 262144:
+            raise ValueError("Synthetic preprocessor output exceeds limit")
+        self.key, self.data = key, data
+        return None, "bindings.cio", False
 
 
 def resolution_failure(message, elapsed):
@@ -167,6 +183,7 @@ def resolution_failure(message, elapsed):
 class Runner:
     def __init__(self, compiler):
         self.mounts, self.ick = compiler_mount(compiler)
+        self.binding_cache = SyntheticCache("/toolchain/usr/include/ick-0.29" if self.mounts else None)
         self.lock = threading.Condition()
         self.active = None
         self.closed = False
@@ -209,31 +226,33 @@ class Runner:
                 prefix = sandbox_prefix(tmp, self.mounts)
                 command = [self.ick, "-b", "program.i"]
                 selected = []
+                binding_cache_hit = False
                 resolution_started = time.monotonic()
                 if p.get("profile", "plain") == "synthetic" and autoload.needs_probe(p["source"]):
                     try:
-                        autoload.validate_probe_source(p["source"])
-                        probe = bounded(prefix + [self.ick, "-b", "-e", "-c", "program.i"], cancel, COMPILE_SECONDS)
+                        probe = bounded(prefix + [self.ick, "--syntax-metadata", "program.i"], cancel, COMPILE_SECONDS)
                         if probe["status"] != "finished" or probe["exit_code"] != 0:
+                            if probe["status"] == "finished":
+                                probe["stderr"] += "\nNative syntax metadata required for synthetic autoload.\n"
                             return {"status": "compile_failed" if probe["status"] == "finished" else probe["status"],
                                     "compile": probe, "run": None, "bindings": []}
-                        definitions, calls, reverse, registers = autoload.inspect_probe(path / "program.c")
-                        (path / "program.c").unlink()
+                        definitions, calls, reverse, registers = autoload.parse_metadata(probe["stdout"])
                         functions, grants = autoload.synthetic_registry(DEMO_DIR / "identity.json",
                             DEMO_DIR / "identity-lock.json", DEMO_DIR / "identity-policy.json")
                         selected = autoload.resolve(definitions, calls, reverse, registers, functions, grants)
                         if selected:
-                            generated = prepare_synthetic(path, cancel, prefix, selected, grants)
-                            if generated["status"] != "finished" or generated["exit_code"] != 0:
+                            generated, binding_file, binding_cache_hit = self.binding_cache.prepare(
+                                path, cancel, prefix, selected, grants)
+                            if generated is not None:
                                 return {"status": "binding_failed" if generated["status"] == "finished" else generated["status"],
                                         "compile": generated, "run": None, "bindings": []}
-                            command = [self.ick, "-b", "-e", "program.i", "bindings.c"]
+                            command = [self.ick, "-b", "-e", "program.i", binding_file]
                     except (OSError, ValueError) as error:
                         return resolution_failure(error, round((time.monotonic()-resolution_started)*1000, 2))
                 resolution_ms = round((time.monotonic()-resolution_started)*1000, 2)
                 compile_result = bounded(prefix + command, cancel, COMPILE_SECONDS)
                 result = {"status": "compile_failed", "compile": compile_result, "run": None,
-                          "bindings": [f["label"] for f in selected], "resolution_ms": resolution_ms}
+                          "bindings": [f["label"] for f in selected], "resolution_ms": resolution_ms, "binding_cache_hit": binding_cache_hit}
                 if compile_result["status"] != "finished" or compile_result["exit_code"] != 0:
                     if compile_result["status"] != "finished":
                         result["status"] = compile_result["status"]

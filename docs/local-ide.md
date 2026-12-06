@@ -35,3 +35,5 @@ Do not run untrusted workloads on a sensitive machine. Only the checked-in examp
     python3 tests/ide_backend_benchmark.py --compiler /path/to/ick --cold 3 --warm 5
 
 The browser test requires Chromium and Python websockets (10.4 or newer), with a disposable profile and normal sandbox. The remote execution job on example-node has a 32-task cgroup limit; Chromium cannot launch there. Use a normal local session with sufficient capacity, not a sandbox or policy bypass. CI executes the same native and browser acceptance on a GitHub-hosted Ubuntu 22.04 runner with mandatory isolation. Cold means fresh Runner/IDE session, not flushed OS caches. Warm means repeated jobs after warmup. Backend latency excludes HTTP and debounce; browser latency includes UI feedback. p95 uses nearest rank. No timing thresholds in CI.
+
+Synthetic autoload now requires the native metadata compiler; see [compiler autoload](compiler-autoload.md). Plain compilation remains available on stock compilers.
