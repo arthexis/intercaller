@@ -18,8 +18,8 @@ def main():
     args = p.parse_args()
     runner = ide.Runner(args.compiler)
     runner.preflight()
-    def job(source, stdin="", mode="run"):
-        return runner.job(dict(id="a"*32, mode=mode, source=source, stdin=stdin))
+    def job(source, stdin="", mode="run", profile="plain"):
+        return runner.job(dict(id="a"*32, mode=mode, source=source, stdin=stdin, profile=profile))
     try:
         result = job(ide.STARTER)
         assert result["status"] == "completed" and result["run"]["stdout"] == "42\n", result
@@ -27,6 +27,11 @@ def main():
                           "run_first_output_ms": result["run"]["first_output_ms"]}))
         result = job("DO WRITE IN .1\nPLEASE READ OUT .1\nDO GIVE UP\n", "17\n")
         assert result["status"] == "completed" and result["run"]["stdout"] == "17\n", result
+        result = job(ide.DEMO_SOURCE, profile="synthetic")
+        assert result["status"] == "completed" and result["run"]["stdout"] == "42\n0\n0\n", result
+        result = job(ide.DEMO_SOURCE, mode="compile", profile="synthetic")
+        assert result["status"] == "compiled" and result["run"] is None, result
+        print("synthetic identity run and compile-only passed")
         result = job(ide.STARTER, mode="compile")
         assert result["status"] == "compiled" and result["run"] is None
         result = job("DO (4999) NEXT\nPLEASE DO GIVE UP\nDO GIVE UP\nDO GIVE UP\n")
