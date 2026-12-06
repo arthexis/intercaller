@@ -1,0 +1,54 @@
+{
+  "revision": "fa499192fbbbba4ff6ab2ea042eda37cc3725df4",
+  "ick_sha256": "027b52b93cd4f806a3e335ce47bc4a45dc3d481a8f61d2b67ec92766ca824e05",
+  "platform": "aarch64",
+  "load_average": [
+    5.17236328125,
+    4.0458984375,
+    3.4091796875
+  ],
+  "iterations": 500000,
+  "checks": "5065536 checks passed",
+  "results": {
+    "stock": {
+      "samples": [
+        {
+          "wall_ns": 3762797997,
+          "max_rss_kib": 1364,
+          "cpu_seconds": 3.679645
+        },
+        {
+          "wall_ns": 5620950405,
+          "max_rss_kib": 1364,
+          "cpu_seconds": 3.754195
+        },
+        {
+          "wall_ns": 5200631521,
+          "max_rss_kib": 1352,
+          "cpu_seconds": 3.753976
+        }
+      ],
+      "median_wall_ns": 5200631521
+    },
+    "candidate": {
+      "samples": [
+        {
+          "wall_ns": 3484584245,
+          "max_rss_kib": 1364,
+          "cpu_seconds": 2.705884
+        },
+        {
+          "wall_ns": 3668454921,
+          "max_rss_kib": 1348,
+          "cpu_seconds": 2.721667
+        },
+        {
+          "wall_ns": 2746256916,
+          "max_rss_kib": 1364,
+          "cpu_seconds": 2.671878
+        }
+      ],
+      "median_wall_ns": 3484584245
+    }
+  }
+}

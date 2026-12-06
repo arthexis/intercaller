@@ -1,0 +1,343 @@
+{
+  "schema": 1,
+  "revision": "bf73efd3f666cb6518057c9c3593a804129ef052",
+  "platform": "aarch64",
+  "load_average": [
+    2.85791015625,
+    2.7568359375,
+    2.9130859375
+  ],
+  "cpu_model": "Cortex-A72",
+  "ick_sha256": "027b52b93cd4f806a3e335ce47bc4a45dc3d481a8f61d2b67ec92766ca824e05",
+  "python": "3.11.2 (main, Oct  7 2026, 12:35:07) [GCC 12.2.0]",
+  "cc": "aarch64-linux-gnu-gcc-12 (Debian 12.2.0-14+deb12u1) 12.2.0",
+  "batch_size": 20000,
+  "batches": [
+    1,
+    5,
+    25
+  ],
+  "repeats": 3,
+  "results": [
+    {
+      "case": "stash",
+      "implementation": "c",
+      "iterations": 20000,
+      "output": "8928",
+      "samples": [
+        {
+          "wall_ns": 3808272,
+          "max_rss_kib": 1180,
+          "cpu_seconds": 0.003538
+        },
+        {
+          "wall_ns": 6014630,
+          "max_rss_kib": 1184,
+          "cpu_seconds": 0.004116
+        },
+        {
+          "wall_ns": 10278571,
+          "max_rss_kib": 1184,
+          "cpu_seconds": 0.004695
+        }
+      ],
+      "median_wall_ns": 6014630
+    },
+    {
+      "case": "stash",
+      "implementation": "cpython",
+      "iterations": 20000,
+      "output": "8928",
+      "samples": [
+        {
+          "wall_ns": 145009956,
+          "max_rss_kib": 8940,
+          "cpu_seconds": 0.128874
+        },
+        {
+          "wall_ns": 197140701,
+          "max_rss_kib": 8940,
+          "cpu_seconds": 0.137435
+        },
+        {
+          "wall_ns": 157762573,
+          "max_rss_kib": 8940,
+          "cpu_seconds": 0.127054
+        }
+      ],
+      "median_wall_ns": 157762573
+    },
+    {
+      "case": "stash",
+      "implementation": "Of",
+      "iterations": 20000,
+      "output": "8928",
+      "samples": [
+        {
+          "wall_ns": 68615502,
+          "max_rss_kib": 1344,
+          "cpu_seconds": 0.050626
+        },
+        {
+          "wall_ns": 66252810,
+          "max_rss_kib": 1352,
+          "cpu_seconds": 0.050544
+        },
+        {
+          "wall_ns": 52360949,
+          "max_rss_kib": 1352,
+          "cpu_seconds": 0.050165
+        }
+      ],
+      "median_wall_ns": 66252810
+    },
+    {
+      "case": "stash",
+      "implementation": "c",
+      "iterations": 100000,
+      "output": "44640",
+      "samples": [
+        {
+          "wall_ns": 12839709,
+          "max_rss_kib": 1184,
+          "cpu_seconds": 0.011564
+        },
+        {
+          "wall_ns": 12429855,
+          "max_rss_kib": 1168,
+          "cpu_seconds": 0.011772
+        },
+        {
+          "wall_ns": 11616890,
+          "max_rss_kib": 1184,
+          "cpu_seconds": 0.011167
+        }
+      ],
+      "median_wall_ns": 12429855
+    },
+    {
+      "case": "stash",
+      "implementation": "cpython",
+      "iterations": 100000,
+      "output": "44640",
+      "samples": [
+        {
+          "wall_ns": 266352724,
+          "max_rss_kib": 8924,
+          "cpu_seconds": 0.238429
+        },
+        {
+          "wall_ns": 273793101,
+          "max_rss_kib": 8940,
+          "cpu_seconds": 0.253017
+        },
+        {
+          "wall_ns": 237676260,
+          "max_rss_kib": 8924,
+          "cpu_seconds": 0.224982
+        }
+      ],
+      "median_wall_ns": 266352724
+    },
+    {
+      "case": "stash",
+      "implementation": "Of",
+      "iterations": 100000,
+      "output": "44640",
+      "samples": [
+        {
+          "wall_ns": 235146159,
+          "max_rss_kib": 1352,
+          "cpu_seconds": 0.229644
+        },
+        {
+          "wall_ns": 232172927,
+          "max_rss_kib": 1340,
+          "cpu_seconds": 0.22937
+        },
+        {
+          "wall_ns": 243668094,
+          "max_rss_kib": 1340,
+          "cpu_seconds": 0.23458
+        }
+      ],
+      "median_wall_ns": 235146159
+    },
+    {
+      "case": "stash",
+      "implementation": "c",
+      "iterations": 500000,
+      "output": "26592",
+      "samples": [
+        {
+          "wall_ns": 50664333,
+          "max_rss_kib": 1184,
+          "cpu_seconds": 0.050046
+        },
+        {
+          "wall_ns": 50136961,
+          "max_rss_kib": 1176,
+          "cpu_seconds": 0.049351
+        },
+        {
+          "wall_ns": 60875903,
+          "max_rss_kib": 1184,
+          "cpu_seconds": 0.052284
+        }
+      ],
+      "median_wall_ns": 50664333
+    },
+    {
+      "case": "stash",
+      "implementation": "cpython",
+      "iterations": 500000,
+      "output": "26592",
+      "samples": [
+        {
+          "wall_ns": 847007422,
+          "max_rss_kib": 8772,
+          "cpu_seconds": 0.833703
+        },
+        {
+          "wall_ns": 857079548,
+          "max_rss_kib": 8940,
+          "cpu_seconds": 0.829412
+        },
+        {
+          "wall_ns": 1094405993,
+          "max_rss_kib": 8832,
+          "cpu_seconds": 0.850767
+        }
+      ],
+      "median_wall_ns": 857079548
+    },
+    {
+      "case": "stash",
+      "implementation": "Of",
+      "iterations": 500000,
+      "output": "26592",
+      "samples": [
+        {
+          "wall_ns": 1137029651,
+          "max_rss_kib": 1352,
+          "cpu_seconds": 1.128518
+        },
+        {
+          "wall_ns": 1142722207,
+          "max_rss_kib": 1336,
+          "cpu_seconds": 1.132901
+        },
+        {
+          "wall_ns": 1153663890,
+          "max_rss_kib": 1344,
+          "cpu_seconds": 1.133303
+        }
+      ],
+      "median_wall_ns": 1142722207
+    }
+  ],
+  "startup": [
+    {
+      "implementation": "c",
+      "samples": [
+        {
+          "wall_ns": 1393263,
+          "max_rss_kib": 928,
+          "cpu_seconds": 0.001188
+        },
+        {
+          "wall_ns": 1443931,
+          "max_rss_kib": 920,
+          "cpu_seconds": 0.001168
+        },
+        {
+          "wall_ns": 1962340,
+          "max_rss_kib": 928,
+          "cpu_seconds": 0.001625
+        }
+      ]
+    },
+    {
+      "implementation": "cpython",
+      "samples": [
+        {
+          "wall_ns": 100608256,
+          "max_rss_kib": 8544,
+          "cpu_seconds": 0.090168
+        },
+        {
+          "wall_ns": 74929486,
+          "max_rss_kib": 8552,
+          "cpu_seconds": 0.074613
+        },
+        {
+          "wall_ns": 91952986,
+          "max_rss_kib": 8560,
+          "cpu_seconds": 0.09167
+        }
+      ]
+    },
+    {
+      "implementation": "Of",
+      "samples": [
+        {
+          "wall_ns": 1427153,
+          "max_rss_kib": 1016,
+          "cpu_seconds": 0.001265
+        },
+        {
+          "wall_ns": 1513301,
+          "max_rss_kib": 1004,
+          "cpu_seconds": 0.001294
+        },
+        {
+          "wall_ns": 1489061,
+          "max_rss_kib": 1020,
+          "cpu_seconds": 0.001324
+        }
+      ]
+    }
+  ],
+  "diagnostics": [
+    {
+      "case": "stash",
+      "implementation": "Of",
+      "iterations": 500000,
+      "generated_c_bytes": 56840,
+      "static_call_sites": {
+        "ICKSTASH": 59,
+        "ICKRETRIEVE": 59,
+        "ick_assign": 7,
+        "ick_pushnext": 99,
+        "ick_resume": 20,
+        "ick_iselect": 7,
+        "ick_mingle": 6
+      },
+      "gprof_flat": "Flat profile:\n\nEach sample counts as 0.01 seconds.\n  %   cumulative   self              self     total           \n time   seconds   seconds    calls  Ts/call  Ts/call  name    \n 55.56      0.45     0.45                             main\n 14.81      0.57     0.12                             ick_retrieve\n  9.88      0.65     0.08                             ick_resume\n  6.17      0.70     0.05                             ick_pushnext\n  4.94      0.74     0.04                             ick_aref\n  3.70      0.77     0.03                             ick_stash\n  2.47      0.79     0.02                             ick_assign\n  1.23      0.80     0.01                             _init\n  1.23      0.81     0.01                             ick_popnext\n",
+      "allocations": {
+        "malloc": 8500227,
+        "calloc": 7,
+        "realloc": 0,
+        "free_nonnull": 8500232,
+        "requested_bytes": 552009923
+      }
+    }
+  ],
+  "slopes": [
+    {
+      "case": "stash",
+      "implementation": "Of",
+      "ns_per_iteration": 2242.6445770833334
+    },
+    {
+      "case": "stash",
+      "implementation": "c",
+      "ns_per_iteration": 93.02021458333333
+    },
+    {
+      "case": "stash",
+      "implementation": "cpython",
+      "ns_per_iteration": 1456.9103645833334
+    }
+  ]
+}

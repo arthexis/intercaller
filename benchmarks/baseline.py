@@ -30,7 +30,7 @@ elif case == "alias":
     a = [0]
     alias = a
     for _ in range(n):
-        alias[0] += 1
+        alias[0] = (alias[0] + 1) & 65535
     total = a[0]
 elif case == "dispatch":
     for _ in range(n):

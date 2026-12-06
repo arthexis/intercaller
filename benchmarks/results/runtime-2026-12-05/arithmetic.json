@@ -1,0 +1,343 @@
+{
+  "schema": 1,
+  "revision": "bf73efd3f666cb6518057c9c3593a804129ef052",
+  "platform": "aarch64",
+  "load_average": [
+    2.52099609375,
+    2.6767578125,
+    2.89306640625
+  ],
+  "cpu_model": "Cortex-A72",
+  "ick_sha256": "027b52b93cd4f806a3e335ce47bc4a45dc3d481a8f61d2b67ec92766ca824e05",
+  "python": "3.11.2 (main, Oct  7 2026, 12:35:07) [GCC 12.2.0]",
+  "cc": "aarch64-linux-gnu-gcc-12 (Debian 12.2.0-14+deb12u1) 12.2.0",
+  "batch_size": 20000,
+  "batches": [
+    1,
+    5,
+    25
+  ],
+  "repeats": 3,
+  "results": [
+    {
+      "case": "arithmetic",
+      "implementation": "c",
+      "iterations": 20000,
+      "output": "60000",
+      "samples": [
+        {
+          "wall_ns": 2862157,
+          "max_rss_kib": 1184,
+          "cpu_seconds": 0.001974
+        },
+        {
+          "wall_ns": 2763435,
+          "max_rss_kib": 1184,
+          "cpu_seconds": 0.002062
+        },
+        {
+          "wall_ns": 2795565,
+          "max_rss_kib": 1184,
+          "cpu_seconds": 0.002161
+        }
+      ],
+      "median_wall_ns": 2795565
+    },
+    {
+      "case": "arithmetic",
+      "implementation": "cpython",
+      "iterations": 20000,
+      "output": "60000",
+      "samples": [
+        {
+          "wall_ns": 139084567,
+          "max_rss_kib": 8632,
+          "cpu_seconds": 0.127433
+        },
+        {
+          "wall_ns": 189240472,
+          "max_rss_kib": 8440,
+          "cpu_seconds": 0.122394
+        },
+        {
+          "wall_ns": 204454262,
+          "max_rss_kib": 8684,
+          "cpu_seconds": 0.13161
+        }
+      ],
+      "median_wall_ns": 189240472
+    },
+    {
+      "case": "arithmetic",
+      "implementation": "Of",
+      "iterations": 20000,
+      "output": "60000",
+      "samples": [
+        {
+          "wall_ns": 68584280,
+          "max_rss_kib": 1288,
+          "cpu_seconds": 0.0408
+        },
+        {
+          "wall_ns": 42672251,
+          "max_rss_kib": 1352,
+          "cpu_seconds": 0.041962
+        },
+        {
+          "wall_ns": 43920033,
+          "max_rss_kib": 1352,
+          "cpu_seconds": 0.040739
+        }
+      ],
+      "median_wall_ns": 43920033
+    },
+    {
+      "case": "arithmetic",
+      "implementation": "c",
+      "iterations": 100000,
+      "output": "37856",
+      "samples": [
+        {
+          "wall_ns": 4102551,
+          "max_rss_kib": 1184,
+          "cpu_seconds": 0.003126
+        },
+        {
+          "wall_ns": 3445623,
+          "max_rss_kib": 1184,
+          "cpu_seconds": 0.002702
+        },
+        {
+          "wall_ns": 2084525,
+          "max_rss_kib": 1184,
+          "cpu_seconds": 0.001917
+        }
+      ],
+      "median_wall_ns": 3445623
+    },
+    {
+      "case": "arithmetic",
+      "implementation": "cpython",
+      "iterations": 100000,
+      "output": "37856",
+      "samples": [
+        {
+          "wall_ns": 159393319,
+          "max_rss_kib": 8684,
+          "cpu_seconds": 0.143423
+        },
+        {
+          "wall_ns": 132180304,
+          "max_rss_kib": 8672,
+          "cpu_seconds": 0.122676
+        },
+        {
+          "wall_ns": 106542052,
+          "max_rss_kib": 8680,
+          "cpu_seconds": 0.105398
+        }
+      ],
+      "median_wall_ns": 132180304
+    },
+    {
+      "case": "arithmetic",
+      "implementation": "Of",
+      "iterations": 100000,
+      "output": "37856",
+      "samples": [
+        {
+          "wall_ns": 276171128,
+          "max_rss_kib": 1352,
+          "cpu_seconds": 0.2127
+        },
+        {
+          "wall_ns": 226454964,
+          "max_rss_kib": 1352,
+          "cpu_seconds": 0.207795
+        },
+        {
+          "wall_ns": 216118671,
+          "max_rss_kib": 1336,
+          "cpu_seconds": 0.203887
+        }
+      ],
+      "median_wall_ns": 226454964
+    },
+    {
+      "case": "arithmetic",
+      "implementation": "c",
+      "iterations": 500000,
+      "output": "58208",
+      "samples": [
+        {
+          "wall_ns": 5459962,
+          "max_rss_kib": 1184,
+          "cpu_seconds": 0.004897
+        },
+        {
+          "wall_ns": 8127286,
+          "max_rss_kib": 1180,
+          "cpu_seconds": 0.00441
+        },
+        {
+          "wall_ns": 4918016,
+          "max_rss_kib": 1168,
+          "cpu_seconds": 0.004572
+        }
+      ],
+      "median_wall_ns": 5459962
+    },
+    {
+      "case": "arithmetic",
+      "implementation": "cpython",
+      "iterations": 500000,
+      "output": "58208",
+      "samples": [
+        {
+          "wall_ns": 255297152,
+          "max_rss_kib": 8424,
+          "cpu_seconds": 0.241261
+        },
+        {
+          "wall_ns": 334592097,
+          "max_rss_kib": 8680,
+          "cpu_seconds": 0.262294
+        },
+        {
+          "wall_ns": 227281727,
+          "max_rss_kib": 8684,
+          "cpu_seconds": 0.226955
+        }
+      ],
+      "median_wall_ns": 255297152
+    },
+    {
+      "case": "arithmetic",
+      "implementation": "Of",
+      "iterations": 500000,
+      "output": "58208",
+      "samples": [
+        {
+          "wall_ns": 1041005540,
+          "max_rss_kib": 1352,
+          "cpu_seconds": 0.995309
+        },
+        {
+          "wall_ns": 1069751246,
+          "max_rss_kib": 1352,
+          "cpu_seconds": 1.003648
+        },
+        {
+          "wall_ns": 995767873,
+          "max_rss_kib": 1352,
+          "cpu_seconds": 0.992756
+        }
+      ],
+      "median_wall_ns": 1041005540
+    }
+  ],
+  "startup": [
+    {
+      "implementation": "c",
+      "samples": [
+        {
+          "wall_ns": 2966473,
+          "max_rss_kib": 928,
+          "cpu_seconds": 0.002527
+        },
+        {
+          "wall_ns": 2453842,
+          "max_rss_kib": 928,
+          "cpu_seconds": 0.002003
+        },
+        {
+          "wall_ns": 3829123,
+          "max_rss_kib": 928,
+          "cpu_seconds": 0.002882
+        }
+      ]
+    },
+    {
+      "implementation": "cpython",
+      "samples": [
+        {
+          "wall_ns": 88395272,
+          "max_rss_kib": 8560,
+          "cpu_seconds": 0.082643
+        },
+        {
+          "wall_ns": 115536100,
+          "max_rss_kib": 8560,
+          "cpu_seconds": 0.095833
+        },
+        {
+          "wall_ns": 128296699,
+          "max_rss_kib": 8376,
+          "cpu_seconds": 0.0921
+        }
+      ]
+    },
+    {
+      "implementation": "Of",
+      "samples": [
+        {
+          "wall_ns": 2201785,
+          "max_rss_kib": 956,
+          "cpu_seconds": 0.001534
+        },
+        {
+          "wall_ns": 3216492,
+          "max_rss_kib": 1020,
+          "cpu_seconds": 0.002118
+        },
+        {
+          "wall_ns": 2210933,
+          "max_rss_kib": 1020,
+          "cpu_seconds": 0.001608
+        }
+      ]
+    }
+  ],
+  "diagnostics": [
+    {
+      "case": "arithmetic",
+      "implementation": "Of",
+      "iterations": 500000,
+      "generated_c_bytes": 55608,
+      "static_call_sites": {
+        "ICKSTASH": 58,
+        "ICKRETRIEVE": 58,
+        "ick_assign": 7,
+        "ick_pushnext": 99,
+        "ick_resume": 20,
+        "ick_iselect": 7,
+        "ick_mingle": 6
+      },
+      "gprof_flat": "Flat profile:\n\nEach sample counts as 0.01 seconds.\n  %   cumulative   self              self     total           \n time   seconds   seconds    calls  Ts/call  Ts/call  name    \n 40.98      0.25     0.25                             main\n 19.67      0.37     0.12                             ick_retrieve\n 13.11      0.45     0.08                             ick_pushnext\n 13.11      0.53     0.08                             ick_resume\n  9.84      0.59     0.06                             ick_stash\n  3.28      0.61     0.02                             ick_popnext\n",
+      "allocations": {
+        "malloc": 6500225,
+        "calloc": 5,
+        "realloc": 0,
+        "free_nonnull": 6500230,
+        "requested_bytes": 260009375
+      }
+    }
+  ],
+  "slopes": [
+    {
+      "case": "arithmetic",
+      "implementation": "Of",
+      "ns_per_iteration": 2077.2614729166667
+    },
+    {
+      "case": "arithmetic",
+      "implementation": "c",
+      "ns_per_iteration": 5.550827083333333
+    },
+    {
+      "case": "arithmetic",
+      "implementation": "cpython",
+      "ns_per_iteration": 137.61808333333335
+    }
+  ]
+}

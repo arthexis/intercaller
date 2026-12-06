@@ -1,6 +1,8 @@
 import math
 
-def source(case, n, extension=False):
+def source(case, n, extension=False, batches=1):
+    if not 1 <= batches <= 65535 or (batches != 1 and case in ('startup', 'dispatch', 'sieve')):
+        raise ValueError('unsupported batch count')
     lines = []
     next_label = 20001
     def emit(*items): lines.extend(items)
@@ -23,13 +25,24 @@ def source(case, n, extension=False):
     def increment(dest): op(dest, "#1", 1000, dest)
     def loop(body):
         start, end = new(), new()
+        if batches != 1:
+            outer, finish = new(), new()
+            emit(f"DO .21 <- #{batches}")
+            jump(outer)
+            mark(outer)
         emit(f"DO .20 <- #{n}")
+        if case == "arrays" and batches != 1:
+            emit("DO .12 <- #1")
         jump(start)
         mark(start)
         body()
         op(".20", "#1", 1010, ".20")
         branch(".20", end, start)
         mark(end)
+        if batches != 1:
+            op(".21", "#1", 1010, ".21")
+            branch(".21", finish, outer)
+            mark(finish)
     if case == "startup":
         pass
     elif case == "arithmetic":
@@ -50,6 +63,20 @@ def source(case, n, extension=False):
             emit("DO STASH ,1", "DO ,1 SUB #1 <- #99", "DO RETRIEVE ,1", "DO .12 <- ,1 SUB #1")
             op(".11", ".12", 1009, ".11")
         loop(body)
+        emit("DO READ OUT .11")
+    elif case == "control":
+        loop(lambda: None)
+        emit("DO READ OUT .20")
+    elif case == "scalar-stash":
+        emit("DO .12 <- #7", "DO .11 <- #0")
+        def body():
+            emit("DO STASH .12", "DO .12 <- #99", "DO RETRIEVE .12")
+            op(".11", ".12", 1009, ".11")
+        loop(body)
+        emit("DO READ OUT .11")
+    elif case == "direct-increment":
+        emit("DO .11 <- #0")
+        loop(lambda: op(".11", "#1", 1009, ".11"))
         emit("DO READ OUT .11")
     elif case == "alias":
         emit("DO .11 <- #0", "DO .12 <- #0", "DO .13 <- .12/.11")

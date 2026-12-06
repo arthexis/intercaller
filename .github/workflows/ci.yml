@@ -18,7 +18,16 @@ jobs:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y intercal python3-jsonschema
       - run: /usr/bin/python3 benchmarks/run.py --smoke --optimizations --output benchmark-smoke.json
+      - run: /usr/bin/python3 benchmarks/steady.py --smoke --mode Of --repeats 1 --output benchmark-steady.json
+      - run: |
+          include=$(dirname "$(dpkg -L intercal | grep '/abcess.h$' | head -1)")
+          lib=$(dirname "$(dpkg -L intercal | grep '/libick.a$' | head -1)")
+          test -f "$include/abcess.h" && test -f "$lib/libick.a"
+          /usr/bin/python3 benchmarks/select_bench.py --smoke --repeats 1 --include "$include" --lib "$lib" --output benchmark-select.json
       - uses: actions/upload-artifact@v4
         with:
           name: benchmark-smoke
-          path: benchmark-smoke.json
+          path: |
+            benchmark-smoke.json
+            benchmark-steady.json
+            benchmark-select.json

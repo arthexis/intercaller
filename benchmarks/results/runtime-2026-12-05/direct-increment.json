@@ -1,0 +1,189 @@
+{
+  "schema": 1,
+  "revision": "bf73efd3f666cb6518057c9c3593a804129ef052",
+  "platform": "aarch64",
+  "load_average": [
+    4.94873046875,
+    3.37255859375,
+    3.11181640625
+  ],
+  "cpu_model": "Cortex-A72",
+  "ick_sha256": "027b52b93cd4f806a3e335ce47bc4a45dc3d481a8f61d2b67ec92766ca824e05",
+  "python": "3.11.2 (main, Oct  7 2026, 12:35:07) [GCC 12.2.0]",
+  "cc": "aarch64-linux-gnu-gcc-12 (Debian 12.2.0-14+deb12u1) 12.2.0",
+  "batch_size": 20000,
+  "batches": [
+    1,
+    5,
+    25
+  ],
+  "repeats": 3,
+  "results": [
+    {
+      "case": "direct-increment",
+      "implementation": "Of",
+      "iterations": 20000,
+      "output": "20000",
+      "samples": [
+        {
+          "wall_ns": 97660968,
+          "max_rss_kib": 1336,
+          "cpu_seconds": 0.040627
+        },
+        {
+          "wall_ns": 76915974,
+          "max_rss_kib": 1352,
+          "cpu_seconds": 0.038632
+        },
+        {
+          "wall_ns": 73468778,
+          "max_rss_kib": 1352,
+          "cpu_seconds": 0.037776
+        }
+      ],
+      "median_wall_ns": 76915974
+    },
+    {
+      "case": "direct-increment",
+      "implementation": "Of",
+      "iterations": 100000,
+      "output": "34464",
+      "samples": [
+        {
+          "wall_ns": 227961431,
+          "max_rss_kib": 1352,
+          "cpu_seconds": 0.203595
+        },
+        {
+          "wall_ns": 238300892,
+          "max_rss_kib": 1352,
+          "cpu_seconds": 0.199542
+        },
+        {
+          "wall_ns": 256809433,
+          "max_rss_kib": 1232,
+          "cpu_seconds": 0.197232
+        }
+      ],
+      "median_wall_ns": 238300892
+    },
+    {
+      "case": "direct-increment",
+      "implementation": "Of",
+      "iterations": 500000,
+      "output": "41248",
+      "samples": [
+        {
+          "wall_ns": 958370397,
+          "max_rss_kib": 1352,
+          "cpu_seconds": 0.952557
+        },
+        {
+          "wall_ns": 985342633,
+          "max_rss_kib": 1352,
+          "cpu_seconds": 0.965454
+        },
+        {
+          "wall_ns": 1078173474,
+          "max_rss_kib": 1352,
+          "cpu_seconds": 0.967681
+        }
+      ],
+      "median_wall_ns": 985342633
+    }
+  ],
+  "startup": [
+    {
+      "implementation": "c",
+      "samples": [
+        {
+          "wall_ns": 8240897,
+          "max_rss_kib": 912,
+          "cpu_seconds": 0.001889
+        },
+        {
+          "wall_ns": 6297336,
+          "max_rss_kib": 928,
+          "cpu_seconds": 0.001678
+        },
+        {
+          "wall_ns": 4460033,
+          "max_rss_kib": 912,
+          "cpu_seconds": 0.001679
+        }
+      ]
+    },
+    {
+      "implementation": "cpython",
+      "samples": [
+        {
+          "wall_ns": 329321745,
+          "max_rss_kib": 8564,
+          "cpu_seconds": 0.10936
+        },
+        {
+          "wall_ns": 413518576,
+          "max_rss_kib": 8384,
+          "cpu_seconds": 0.110981
+        },
+        {
+          "wall_ns": 184462067,
+          "max_rss_kib": 8560,
+          "cpu_seconds": 0.093788
+        }
+      ]
+    },
+    {
+      "implementation": "Of",
+      "samples": [
+        {
+          "wall_ns": 15268087,
+          "max_rss_kib": 1020,
+          "cpu_seconds": 0.002714
+        },
+        {
+          "wall_ns": 19173951,
+          "max_rss_kib": 1020,
+          "cpu_seconds": 0.002527
+        },
+        {
+          "wall_ns": 29918931,
+          "max_rss_kib": 1016,
+          "cpu_seconds": 0.002264
+        }
+      ]
+    }
+  ],
+  "diagnostics": [
+    {
+      "case": "direct-increment",
+      "implementation": "Of",
+      "iterations": 500000,
+      "generated_c_bytes": 55638,
+      "static_call_sites": {
+        "ICKSTASH": 58,
+        "ICKRETRIEVE": 58,
+        "ick_assign": 7,
+        "ick_pushnext": 99,
+        "ick_resume": 20,
+        "ick_iselect": 7,
+        "ick_mingle": 6
+      },
+      "gprof_flat": "Flat profile:\n\nEach sample counts as 0.01 seconds.\n  %   cumulative   self              self     total           \n time   seconds   seconds    calls  Ts/call  Ts/call  name    \n 46.34      0.19     0.19                             main\n 14.63      0.25     0.06                             ick_resume\n 14.63      0.31     0.06                             ick_stash\n 12.20      0.36     0.05                             ick_retrieve\n  7.32      0.39     0.03                             ick_pushnext\n  2.44      0.40     0.01                             ick_assign\n  2.44      0.41     0.01                             ick_popnext\n",
+      "allocations": {
+        "malloc": 6500225,
+        "calloc": 5,
+        "realloc": 0,
+        "free_nonnull": 6500230,
+        "requested_bytes": 260009375
+      }
+    }
+  ],
+  "slopes": [
+    {
+      "case": "direct-increment",
+      "implementation": "Of",
+      "ns_per_iteration": 1892.5555395833333
+    }
+  ]
+}
