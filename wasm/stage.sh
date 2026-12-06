@@ -31,4 +31,5 @@ tar -xOf "$packs/browsercc-0.1.1.tgz" package/LICENSE > "$out/notices/browsercc.
 for license in APACHE MIT; do
   tar -xOf "$packs/bjorn3-browser_wasi_shim-0.4.2.tgz" "package/LICENSE-$license" > "$out/notices/wasi-$license.txt"
 done
+cp "$(dirname "$0")"/third_party_notices/* "$out/notices/"
 python3 "$(dirname "$0")/build_static.py" "$out"
