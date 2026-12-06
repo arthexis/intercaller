@@ -1,0 +1,6 @@
+---
+# Explicit opt-in; no managed-node inventory or privilege escalation supplied.
+intercaller_install_enabled: false
+intercaller_prefix: ""
+intercaller_bundle: ""
+intercaller_bundle_sha256: ""

@@ -34,7 +34,7 @@ static void ic_call(const char *python, const char *runtime, const char *policy,
         close(fd[0]);
         if (dup2(fd[1], STDOUT_FILENO) < 0) _exit(126);
         if (fd[1] != STDOUT_FILENO) close(fd[1]);
-        execl(python, python, "-I", runtime, "_invoke", policy, descriptor, number, (char *)0);
+        execl(python, python, "-I", "-B", runtime, "_invoke", policy, descriptor, number, (char *)0);
         _exit(127);
     }
     close(fd[1]);

@@ -1,0 +1,8 @@
+---
+# Supply your own explicit inventory and installation variables. No become default.
+- name: Install reviewed Intercaller bundle
+  hosts: all
+  gather_facts: false
+  any_errors_fatal: true
+  roles:
+    - intercaller

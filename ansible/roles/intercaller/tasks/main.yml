@@ -1,0 +1,78 @@
+---
+- name: Require explicit installation inputs
+  ansible.builtin.assert:
+    that:
+      - intercaller_install_enabled | bool
+      - intercaller_prefix is match('^/[^/].*')
+      - intercaller_prefix != '/'
+      - intercaller_bundle is match('^/')
+      - intercaller_bundle_sha256 is match('^[0-9a-f]{64}$')
+    fail_msg: Supply explicit installation approval, dedicated prefix, local bundle and reviewed SHA256.
+
+- name: Verify reviewed bundle on controller
+  ansible.builtin.stat:
+    path: "{{ intercaller_bundle }}"
+    checksum_algorithm: sha256
+    follow: false
+  delegate_to: localhost
+  become: false
+  register: intercaller_local_bundle
+
+- name: Refuse unreviewed or missing bundle
+  ansible.builtin.assert:
+    that:
+      - intercaller_local_bundle.stat.isreg | default(false)
+      - intercaller_local_bundle.stat.checksum | default('') == intercaller_bundle_sha256
+
+- name: Explain check mode boundary
+  ansible.builtin.debug:
+    msg: "Controller bundle verified. Check mode does not stage files or probe native dependencies."
+  when: ansible_check_mode
+
+- name: Install reviewed bundle without services or credentials
+  when: not ansible_check_mode
+  block:
+    - name: Create ephemeral target staging directory
+      ansible.builtin.tempfile:
+        state: directory
+        prefix: intercaller-install-
+      register: intercaller_stage
+      changed_when: false
+
+    - name: Stage installer
+      ansible.builtin.copy:
+        src: "{{ role_path }}/../../../packaging/bundle.py"
+        dest: "{{ intercaller_stage.path }}/bundle.py"
+        mode: "0600"
+      changed_when: false
+
+    - name: Stage reviewed bundle
+      ansible.builtin.copy:
+        src: "{{ intercaller_bundle }}"
+        dest: "{{ intercaller_stage.path }}/bundle.zip"
+        mode: "0600"
+      changed_when: false
+
+    - name: Verify dependencies and converge release pointer
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - -I
+          - -B
+          - "{{ intercaller_stage.path }}/bundle.py"
+          - install
+          - --bundle
+          - "{{ intercaller_stage.path }}/bundle.zip"
+          - --sha256
+          - "{{ intercaller_bundle_sha256 }}"
+          - --prefix
+          - "{{ intercaller_prefix }}"
+      register: intercaller_install_result
+      changed_when: "(intercaller_install_result.stdout | from_json).changed"
+  always:
+    - name: Remove ephemeral staging
+      ansible.builtin.file:
+        path: "{{ intercaller_stage.path }}"
+        state: absent
+      when: intercaller_stage is defined and intercaller_stage.path is defined
+      changed_when: false
