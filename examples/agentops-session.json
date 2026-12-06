@@ -4,7 +4,7 @@
   "functions": [
     {
       "name": "session_submit",
-      "label": 15110,
+      "label": 4110,
       "argument": {
         "register": ":1",
         "min": 1,
@@ -28,7 +28,7 @@
     },
     {
       "name": "session_adopt",
-      "label": 15111,
+      "label": 4111,
       "argument": {
         "register": ":1",
         "min": 1,
@@ -48,7 +48,7 @@
     },
     {
       "name": "session_status",
-      "label": 15112,
+      "label": 4112,
       "argument": {
         "register": ":1",
         "min": 1,
@@ -65,7 +65,7 @@
     },
     {
       "name": "session_wait",
-      "label": 15113,
+      "label": 4113,
       "argument": {
         "register": ":1",
         "min": 1,
@@ -82,7 +82,7 @@
     },
     {
       "name": "session_cancel",
-      "label": 15114,
+      "label": 4114,
       "argument": {
         "register": ":1",
         "min": 1,
@@ -99,7 +99,7 @@
     },
     {
       "name": "session_release",
-      "label": 15115,
+      "label": 4115,
       "argument": {
         "register": ":1",
         "min": 1,

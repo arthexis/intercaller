@@ -28,7 +28,7 @@ FILES = (
     "examples/agentops-session.json", "examples/watchtower/endpoint.json",
     "examples/watchtower/read-selection.json", "docs/design.md",
     "docs/session-resources.md", "docs/mcp-stdio.md", "docs/mcp-http.md",
-    "docs/watchtower-acceptance.md", "docs/install.md", "docs/toolchain.md", "docs/persistent-dispatch.md",
+    "docs/watchtower-acceptance.md", "docs/label-migration.md", "docs/install.md", "docs/toolchain.md", "docs/persistent-dispatch.md",
 )
 COMMANDS = {"intercaller":"intercaller.py", "intercaller-session":"session_runtime.py",
             "intercaller-mcp-lock":"mcp_stdio.py", "intercaller-credential":"credential_store.py"}

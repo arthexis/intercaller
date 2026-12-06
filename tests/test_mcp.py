@@ -31,9 +31,9 @@ class MCPTests(unittest.TestCase):
         m=lock(self.endpoint,self.selection)
         base={"argument":{"register":":1","min":1,"max":4294967295},"result":":8","permission":"read"}
         m["functions"] += [
-            dict(base,name="project",label=16080,transport={"type":"mcp-resource","operation":"uint32",
+            dict(base,name="project",label=4980,transport={"type":"mcp-resource","operation":"uint32",
                 "endpoint_sha256":ic.fingerprint(self.endpoint),"pointer":"/structuredContent/value"}),
-            dict(base,name="release",label=16081,transport={"type":"mcp-resource","operation":"release"})]
+            dict(base,name="release",label=4981,transport={"type":"mcp-resource","operation":"release"})]
         p=self.base/"lock.json"
         p.write_text(ic.canonical(m))
         return m,ic.registry([p])
@@ -80,12 +80,22 @@ class MCPTests(unittest.TestCase):
         selection=dict(self.selection,beta={"permission":"read","presets":{"1":{"value":2}}})
         extended=lock(self.endpoint,selection,a)
         labels=lambda m:{f["transport"]["contract"]["name"]:f["label"] for f in m["functions"]}
-        self.assertEqual(labels(extended),{"alpha":16000,"zeta":16001,"beta":16002})
+        self.assertEqual(labels(extended),{"alpha":4900,"zeta":4901,"beta":4902})
         with self.assertRaises(ValueError):
             lock(self.endpoint,{"alpha":self.selection["alpha"]},a)
         self.mode("drift")
         with self.assertRaises(ValueError):
             lock(self.endpoint,self.selection,a)
+
+    def test_legacy_lock_rejected_before_discovery(self):
+        old = lock(self.endpoint,self.selection)
+        for f in old["functions"]:
+            f["label"] += 11100
+        before = len(self.calls("tools/list"))
+        with self.assertRaises(ValueError):
+            lock(self.endpoint,self.selection,old)
+        self.assertEqual(len(self.calls("tools/list")),before)
+        self.assertEqual(self.calls("tools/call"),[])
 
     def test_schema_validation_and_unsupported_schema(self):
         selection=copy.deepcopy(self.selection)
@@ -114,7 +124,7 @@ class MCPTests(unittest.TestCase):
         self.assertEqual(s.call(fs[3],h),(0,1,0))
         self.assertEqual(s.call(fs[2],h),(ic.INVALID,0,0))
         self.assertEqual(s.call(fs[0],2),(ic.INVALID,0,0))
-        del self.grants["16001"]
+        del self.grants["4901"]
         self.write_policy()
         self.assertEqual(s.call(fs[1],1),(ic.DENIED,0,0))
         self.assertEqual(len(self.calls("tools/call")),1)

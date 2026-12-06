@@ -15,16 +15,16 @@ DO :8 <- #0
 PLEASE DO .9 <- #99
 DO .10 <- #99
 DO :2 <- #0
-DO (16000) NEXT
+DO (4900) NEXT
 PLEASE READ OUT .9 + .10
 DO :2 <- :8
 DO :1 <- :2
-PLEASE DO (16080) NEXT
+PLEASE DO (4980) NEXT
 DO :1 <- :8
-DO (16081) NEXT
+DO (4981) NEXT
 DO READ OUT :8 + .9
 PLEASE DO :1 <- #1
-DO (16000) NEXT
+DO (4900) NEXT
 DO READ OUT .9
 DO GIVE UP
 """
@@ -40,7 +40,7 @@ def run(base,protocol):
         manifest=lock(endpoint,{"alpha":{"permission":"read","presets":{"1":{"value":41}}}})
         common={"argument":{"register":":1","min":1,"max":4294967295},"result":":8","permission":"read"}
         for i,(op,pointer) in enumerate([("subtree","/structuredContent"),("uint32","/value")]):
-            manifest["functions"].append(dict(common,name=op,label=16080+i,transport={"type":"mcp-resource",
+            manifest["functions"].append(dict(common,name=op,label=4980+i,transport={"type":"mcp-resource",
                 "operation":op,"endpoint_sha256":ic.fingerprint(endpoint),"pointer":pointer}))
         path=base/"lock.json";path.write_text(ic.canonical(manifest))
         fs=ic.registry([path])

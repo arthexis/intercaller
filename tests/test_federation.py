@@ -31,7 +31,7 @@ class FederationTests(unittest.TestCase):
         m=lock(self.endpoint,self.selection)
         base={"argument":{"register":":1","min":1,"max":4294967295},"result":":8","permission":"read"}
         for i,(op,pointer) in enumerate([("parse_json","/content/0/text"),("uint32","/admission/capacity"),("uint32","/count")]):
-            m["functions"].append(dict(base,name="helper_"+str(i),label=16080+i,transport={"type":"mcp-resource","operation":op,
+            m["functions"].append(dict(base,name="helper_"+str(i),label=4980+i,transport={"type":"mcp-resource","operation":op,
                 "endpoint_sha256":ic.fingerprint(self.endpoint),"pointer":pointer}))
         path=self.base/"lock.json";path.write_text(ic.canonical(m))
         Draft202012Validator(json.loads((ROOT/"schemas/provider.schema.json").read_text())).validate(m)
@@ -51,28 +51,28 @@ class FederationTests(unittest.TestCase):
         for version in ("2025-03-26","2026-07-28"):
             self.endpoint["protocol"]=version
             s,f=self.session()
-            status,h,_=s.call(f[16000],1);self.assertEqual(status,0)
-            status,h,_=s.call(f[16080],h);self.assertEqual(status,0)
-            self.assertEqual(s.call(f[16081],h),(0,3,0))
-            status,h,_=s.call(f[16002],1);self.assertEqual(status,0)
-            status,h,_=s.call(f[16080],h);self.assertEqual(status,0)
-            self.assertEqual(s.call(f[16082],h),(0,1,0))
+            status,h,_=s.call(f[4900],1);self.assertEqual(status,0)
+            status,h,_=s.call(f[4980],h);self.assertEqual(status,0)
+            self.assertEqual(s.call(f[4981],h),(0,3,0))
+            status,h,_=s.call(f[4902],1);self.assertEqual(status,0)
+            status,h,_=s.call(f[4980],h);self.assertEqual(status,0)
+            self.assertEqual(s.call(f[4982],h),(0,1,0))
             s.close()
         self.assertEqual(len(self.calls()),4)
         self.assertEqual(self.calls()[1]["arguments"],{"limit":1})
     def test_scope_drift_and_lcd_execute(self):
         s,f=self.session()
         (self.base/"mode").write_text("scope-drift")
-        self.assertEqual(s.call(f[16000],1),(ic.FAILED,0,3))
+        self.assertEqual(s.call(f[4900],1),(ic.FAILED,0,3))
         self.assertEqual(self.calls(),[])
         (self.base/"mode").unlink()
         self.selection={"lcd_sound__sound":{"permission":"read","presets":{"1":{"action":"status","node":"example-node"}}}}
         with self.assertRaises(ValueError):lock(self.endpoint,self.selection)
         self.selection["lcd_sound__sound"]["permission"]="execute"
         s,f=self.session()
-        self.assertEqual(s.call(f[16000],1),(ic.DENIED,0,0))
+        self.assertEqual(s.call(f[4900],1),(ic.DENIED,0,0))
         self.token.write_text("fixture-execute")
-        status,h,_=s.call(f[16000],1);self.assertEqual(status,0)
+        status,h,_=s.call(f[4900],1);self.assertEqual(status,0)
         self.assertEqual([x["arguments"]["action"] for x in self.calls()],["status","status"])
     def test_invalid_preset(self):
         self.selection["agentops__status"]["presets"]["1"]["node"]="bad node"

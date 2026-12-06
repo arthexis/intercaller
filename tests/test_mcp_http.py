@@ -43,7 +43,7 @@ class HTTPTests(unittest.TestCase):
         m=lock(self.endpoint,self.selection)
         base={"argument":{"register":":1","min":1,"max":4294967295},"result":":8","permission":"read"}
         for i,(op,pointer) in enumerate([("uint32","/value"),("type","/structuredContent"),("length","/structuredContent/items"),("subtree","/structuredContent")]):
-            m["functions"].append(dict(base,name=op,label=16080+i,transport={"type":"mcp-resource","operation":op,
+            m["functions"].append(dict(base,name=op,label=4980+i,transport={"type":"mcp-resource","operation":op,
                 "endpoint_sha256":ic.fingerprint(self.endpoint),"pointer":pointer}))
         p=self.base/"lock.json";p.write_text(ic.canonical(m))
         schema=json.loads((ROOT/"schemas/provider.schema.json").read_text())
