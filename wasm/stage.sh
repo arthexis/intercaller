@@ -14,6 +14,16 @@ verify '/iHkCVUG3VbcbmEHn5iIUpIrh7a7WPiwZ3sHy4HZKZzBdSadwdddYDZAII2zBvQYV0Lfi8na
 for file in index.js clang.js clang.wasm lld.js lld.wasm sysroot.tar; do
   tar -xOf "$packs/browsercc-0.1.1.tgz" "package/dist/$file" > "$out/vendor/browsercc/$file"
 done
+# browsercc's default API invokes clang++, even for .c input. Our verified
+# package is fixed to C-only; patch the two driver instances explicitly.
+python3 - "$out/vendor/browsercc/index.js" <<'PYCODE'
+from pathlib import Path
+import sys
+p=Path(sys.argv[1])
+s=p.read_text()
+assert s.count('thisProgram: "clang++"') == 2
+p.write_text(s.replace('thisProgram: "clang++"', 'thisProgram: "clang"'))
+PYCODE
 for file in debug fd fs_mem fs_opfs index strace wasi_defs wasi; do
   tar -xOf "$packs/bjorn3-browser_wasi_shim-0.4.2.tgz" "package/dist/$file.js" > "$out/vendor/wasi/$file.js"
 done
