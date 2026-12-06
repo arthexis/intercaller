@@ -10,7 +10,7 @@ package or pinned toolchain workflow. The server chooses an ephemeral port
 on 127.0.0.1 only and prints a local URL. Open it on the same computer; stop
 the server with Ctrl+C. Never publish or forward it. No services installed.
 
-Plain INTERCAL or a fixed synthetic identity profile. Compile or Run explicitly (Ctrl+Enter), pass standard
+Plain INTERCAL or opt-in synthetic extension autoload (see [compiler autoload](compiler-autoload.md)). Compile or Run explicitly (Ctrl+Enter), pass standard
 input in WIMP mode, see compiler diagnostics, stdout and stderr separately.
 Stop requests cancel the matching job; one active job at a time. Edited
 source invalidates previous results. Optional compile-on-edit uses a 250 ms debounce; superseded compilations receive Stop requests and stale responses are discarded. Editing never runs programs. Timings are returned in milliseconds

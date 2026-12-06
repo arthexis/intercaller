@@ -16,6 +16,7 @@ import subprocess
 import tempfile
 import threading
 import time
+import compiler_autoload as autoload
 
 MAX_SOURCE = 65536
 MAX_INPUT = 16384
@@ -142,30 +143,25 @@ def validated(payload):
         raise ValueError("Invalid job")
     return payload
 
-def prepare_synthetic(path, cancel, prefix):
-    """Use only the checked-in identity fixture and exact reviewed read grant."""
+def prepare_synthetic(path, cancel, prefix, selected, grants):
+    """Copy only selected reviewed bindings and existing grant authority."""
     import intercaller as ic
-    manifest = DEMO_DIR / "identity.json"
-    policy = DEMO_DIR / "identity-policy.json"
-    functions = ic.registry([manifest])
-    if len(functions) != 1:
-        raise ValueError("Invalid synthetic manifest")
-    f = functions[0]
-    if f != {"provider": "demo", "name": "identity", "label": 4800,
-             "argument": {"register": ".1", "min": 1, "max": 100},
-             "result": ".8", "permission": "read",
-             "transport": {"type": "mock", "operation": "identity"}}:
-        raise ValueError("Unexpected synthetic descriptor")
-    if ic.policy(policy) != {str(f["label"]): ic.grant_for(f)}:
-        raise ValueError("Synthetic policy mismatch")
+    if selected != [autoload.IDENTITY] or grants.get("4800") != ic.grant_for(autoload.IDENTITY):
+        raise ValueError("Unexpected synthetic selection or grant")
     for name in ("intercaller.py", "native_bridge.h"):
         shutil.copyfile(ROOT / name, path / name)
     (path / "identity.json").write_text(ic.canonical({"version": 1, "provider": "demo",
-        "functions": [{k: v for k, v in f.items() if k != "provider"}]}), encoding="utf-8")
-    (path / "policy.json").write_text(ic.canonical({"version": 1, "grants": {str(f["label"]): ic.grant_for(f)}}), encoding="utf-8")
+        "functions": [{k: v for k, v in f.items() if k != "provider"} for f in selected]}), encoding="utf-8")
+    (path / "policy.json").write_text(ic.canonical({"version": 1, "grants": {"4800": grants["4800"]}}), encoding="utf-8")
     return bounded(prefix + ["/usr/bin/python3", "-I", "-B", "/work/intercaller.py",
                              "generate", "/work/identity.json", "--policy", "/work/policy.json",
                              "-o", "/work/bindings.c"], cancel, 3)
+
+
+def resolution_failure(message, elapsed):
+    return {"status": "binding_failed", "compile": {"status": "finished", "exit_code": 2,
+            "stdout": "", "stderr": str(message)+"\n", "elapsed_ms": elapsed,
+            "first_output_ms": None}, "run": None, "bindings": []}
 
 
 class Runner:
@@ -212,14 +208,32 @@ class Runner:
                 (path / "stdin").write_text(p["stdin"], encoding="utf-8")
                 prefix = sandbox_prefix(tmp, self.mounts)
                 command = [self.ick, "-b", "program.i"]
-                if p.get("profile", "plain") == "synthetic":
-                    generated = prepare_synthetic(path, cancel, prefix)
-                    if generated["status"] != "finished" or generated["exit_code"] != 0:
-                        return {"status": "binding_failed" if generated["status"] == "finished" else generated["status"],
-                                "compile": generated, "run": None}
-                    command = [self.ick, "-b", "-e", "program.i", "bindings.c"]
+                selected = []
+                resolution_started = time.monotonic()
+                if p.get("profile", "plain") == "synthetic" and autoload.needs_probe(p["source"]):
+                    try:
+                        autoload.validate_probe_source(p["source"])
+                        probe = bounded(prefix + [self.ick, "-b", "-e", "-c", "program.i"], cancel, COMPILE_SECONDS)
+                        if probe["status"] != "finished" or probe["exit_code"] != 0:
+                            return {"status": "compile_failed" if probe["status"] == "finished" else probe["status"],
+                                    "compile": probe, "run": None, "bindings": []}
+                        definitions, calls, reverse, registers = autoload.inspect_probe(path / "program.c")
+                        (path / "program.c").unlink()
+                        functions, grants = autoload.synthetic_registry(DEMO_DIR / "identity.json",
+                            DEMO_DIR / "identity-lock.json", DEMO_DIR / "identity-policy.json")
+                        selected = autoload.resolve(definitions, calls, reverse, registers, functions, grants)
+                        if selected:
+                            generated = prepare_synthetic(path, cancel, prefix, selected, grants)
+                            if generated["status"] != "finished" or generated["exit_code"] != 0:
+                                return {"status": "binding_failed" if generated["status"] == "finished" else generated["status"],
+                                        "compile": generated, "run": None, "bindings": []}
+                            command = [self.ick, "-b", "-e", "program.i", "bindings.c"]
+                    except (OSError, ValueError) as error:
+                        return resolution_failure(error, round((time.monotonic()-resolution_started)*1000, 2))
+                resolution_ms = round((time.monotonic()-resolution_started)*1000, 2)
                 compile_result = bounded(prefix + command, cancel, COMPILE_SECONDS)
-                result = {"status": "compile_failed", "compile": compile_result, "run": None}
+                result = {"status": "compile_failed", "compile": compile_result, "run": None,
+                          "bindings": [f["label"] for f in selected], "resolution_ms": resolution_ms}
                 if compile_result["status"] != "finished" or compile_result["exit_code"] != 0:
                     if compile_result["status"] != "finished":
                         result["status"] = compile_result["status"]
@@ -250,7 +264,7 @@ textarea{min-height:80px}#source{min-height:220px}pre{min-height:44px;white-spac
 </style><h1>Intercaller · local IDE</h1>
 <p>Isolated INTERCAL · optional synthetic identity · no live providers</p>
 <label><input type="checkbox" id="auto"> Compile on edit (250 ms debounce)</label>
-<label for="profile">Bindings</label><select id="profile"><option value="plain">Plain INTERCAL</option><option value="synthetic">Synthetic identity only</option></select>
+<label for="profile">Bindings</label><select id="profile"><option value="plain">Plain INTERCAL</option><option value="synthetic">Autoload synthetic extensions</option></select>
 <button id="demo">Load identity example</button>
 <label for="source">Source</label><textarea id="source" spellcheck="false">STARTER</textarea>
 <label for="stdin">Standard input</label><textarea id="stdin" spellcheck="false"></textarea>
@@ -298,7 +312,7 @@ async function start(mode, automatic=false){
  try {
    const r=await post("/job",{id,mode,source:el("source").value,stdin:el("stdin").value,profile:el("profile").value});
    if(rev!==revision)return;
-   el("status").textContent=r.status+(r.compile?" · compile "+r.compile.elapsed_ms+" ms":"")+(r.run?" · run "+r.run.elapsed_ms+" ms":"");
+   el("status").textContent=r.status+(r.compile?" · compile "+r.compile.elapsed_ms+" ms":"")+(r.run?" · run "+r.run.elapsed_ms+" ms":"")+(r.bindings?.length?" · bindings "+r.bindings.join(", "):"");
    if(r.compile)el("diagnostics").textContent=r.compile.stdout+r.compile.stderr;
    if(r.run){el("stdout").textContent=r.run.stdout;el("stderr").textContent=r.run.stderr;}
    el("status").dataset.feedbackMs=(performance.now()-(automatic?editAt:started)).toFixed(2);
