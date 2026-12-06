@@ -33,9 +33,9 @@ async function job(data){
        typeof stdin!=="string" || utf8.encode(stdin).length>16384 ||
        source.includes("\0") || stdin.includes("\0")) throw new Error("Invalid plain INTERCAL job");
     const begin=performance.now(), diag=capture();
-    let module,hit=false;
+    let module,hit=false,diagnostics;
     if(cached?.source===source){
-        module=cached.module; hit=true;
+        module=cached.module; diagnostics=cached.diagnostics; hit=true;
     }else{
         cached=null;
         const m=await createIck({noInitialRun:true,print:s=>diag.line(s),printErr:s=>diag.line(s)});
@@ -45,7 +45,8 @@ async function job(data){
         catch(e){if(typeof e.status!=="number")throw e; code=e.status;}
         if(code!==0) return {status:"compile_failed",compile:report("",diag.get(),begin,code)};
         const generated=m.FS.readFile("/program.c",{encoding:"utf8"});
-        runtime??=loadRuntime();
+        // A transient fetch failure must not poison later attempts in this worker.
+        runtime??=loadRuntime().catch(error=>{runtime=null;throw error;});
         const result=await compile({source:generated,fileName:"program.c",
             flags:["--target=wasm32-wasi","-std=gnu11","-O0","-fno-common","-fwasm-exceptions",
                 "-mllvm","-wasm-enable-sjlj","-DICK_HAVE_STDINT_H=1","-I/ick-runtime",
@@ -54,9 +55,10 @@ async function job(data){
         if(result.compileOutput)diag.line(result.compileOutput);
         if(!result.module)return {status:"compile_failed",compile:report("",diag.get(),begin,1)};
         module=result.module;
-        cached={source,module};
+        diagnostics=diag.get();
+        cached={source,module,diagnostics};
     }
-    const compilation=report("",diag.get(),begin);
+    const compilation=report("",diagnostics,begin);
     if(mode==="compile")return {status:"compiled",compile:compilation,artifact_cache_hit:hit};
     const start=performance.now(), stdout=capture(), stderr=capture();
     let first=null;

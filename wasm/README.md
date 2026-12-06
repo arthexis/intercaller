@@ -22,3 +22,15 @@ of the LLVM/sysroot distribution is required before publishing the bundle.
 
 Reproduction: see wasm/experimental-ci.yml; the CI server is static GET-only,
 temporary, and never compiles source on the host. The native backend is unchanged.
+
+The current compiler pin `7b133f0` is an ancestor of C-INTERCAL main merge
+`b2238973d50701f626ead1b33935253ebfc0c331` (#22/#25/#26). The later
+merge adds opt-in stable callback identity and an experimental Linux/GCC
+cache-session research API. That API assumes a trusted local compiler and
+private filesystem; it is not used by this browser worker. Updating the WASM
+pin requires a fresh cross-build and browser/native differential validation.
+
+Run `node wasm/worker_test.mjs` for the isolated worker cache and fetch-retry
+contracts; this does not substitute for real browser acceptance. The cache
+retains successful diagnostics with the exact-source module and creates a
+fresh guest for each run. A failed runtime download can be retried.

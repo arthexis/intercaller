@@ -18,6 +18,8 @@ jobs:
           sudo apt-get install -y clang-18 llvm-18 python3-jsonschema python3-venv
           python3 -m venv --system-site-packages "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/python" -m pip install --disable-pip-version-check --no-deps websockets==10.4
+      - name: Worker cache and retry contracts
+        run: node wasm/worker_test.mjs
       - name: Pinned Emscripten SDK
         run: |
           git clone --quiet https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
