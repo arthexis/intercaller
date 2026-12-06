@@ -156,7 +156,7 @@ async def acceptance(page, compiler):
         await page.status("completed")
         assert await page.output()=="42\n0\n0\n"
         assert runner.calls[-1]==("run","synthetic")
-        if runner.mounts:
+        if runner.toolchain:
             await page.click("run")
             await page.status("completed")
             assert await page.output()=="42\n0\n0\n"

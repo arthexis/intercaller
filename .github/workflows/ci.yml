@@ -108,17 +108,17 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - name: Install isolated IDE test prerequisites
+      - name: Install native IDE test prerequisites
         run: |
           sudo apt-get update
-          sudo apt-get install -y intercal bubblewrap python3-venv python3-jsonschema
+          sudo apt-get install -y intercal util-linux python3-venv python3-jsonschema
           /usr/bin/python3 -m venv "$RUNNER_TEMP/ide-venv"
           "$RUNNER_TEMP/ide-venv/bin/python" -m pip install --disable-pip-version-check --no-deps websockets==10.4
       - name: Build pinned native metadata compiler (disposable)
         run: |
           compiler=$(ci/build-native-toolchain.sh "$RUNNER_TEMP/native-compiler")
           echo "IDE_COMPILER=$compiler" >> "$GITHUB_ENV"
-      - name: Native and browser acceptance (normal sandbox)
+      - name: Native execution and normal Chromium acceptance
         run: |
           set -eu
           compiler="$IDE_COMPILER"
@@ -150,14 +150,14 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y intercal bubblewrap
+      - run: sudo apt-get update && sudo apt-get install -y intercal util-linux
       - name: Build pinned native metadata compiler (disposable)
         run: |
           compiler=$(ci/build-native-toolchain.sh "$RUNNER_TEMP/native-compiler")
           echo "IDE_COMPILER=$compiler" >> "$GITHUB_ENV"
       - run: /usr/bin/python3 -m unittest discover -s tests -p test_compiler_autoload.py -v
       - run: /usr/bin/python3 tests/ide_native.py --compiler "$IDE_COMPILER"
-      - name: Measure isolated plain and synthetic native latency
+      - name: Measure plain and synthetic native latency
         run: |
           /usr/bin/python3 tests/ide_backend_benchmark.py --compiler "$IDE_COMPILER" --cold 3 --warm 5 > ide-arm64-plain.json
           /usr/bin/python3 tests/ide_backend_benchmark.py --compiler "$IDE_COMPILER" --profile synthetic --cold 3 --warm 10 > ide-arm64-synthetic.json

@@ -1,4 +1,4 @@
-"""Explicit isolated native IDE acceptance; never starts a persistent service."""
+"""Explicit native IDE acceptance; never starts a persistent service."""
 import argparse
 import json
 import os
@@ -33,7 +33,7 @@ def main():
         assert result["status"] == "compiled" and result["run"] is None, result
         print("synthetic identity run and compile-only passed")
         assert result["bindings"] == [4800]
-        if runner.mounts:
+        if runner.toolchain:
             assert result["binding_cache_hit"] and result["artifact_cache_hit"], result
         import intercaller as ic
         f=ide.autoload.IDENTITY
@@ -41,7 +41,7 @@ def main():
             actual=job(ide.DEMO_SOURCE.replace("#42", "#"+str(value)),profile="synthetic")
             status, output, detail=ic.dispatch(f,value,{"4800":ic.grant_for(f)})
             assert actual["status"]=="completed" and actual["run"]["stdout"]==f"{output}\n{status}\n{detail}\n",actual
-            if runner.mounts:
+            if runner.toolchain:
                 assert actual["binding_cache_hit"] and not actual["artifact_cache_hit"],actual
 
         source=ide.DEMO_SOURCE.replace("DO .1 <- #42", "DO WRITE IN .1")
@@ -50,9 +50,9 @@ def main():
         for value in (23,99):
             actual=job(source,stdin=f"{value}\n",profile="synthetic")
             assert actual["run"]["stdout"]==f"{value}\n0\n0\n",actual
-            if runner.mounts:
+            if runner.toolchain:
                 assert actual["artifact_cache_hit"],actual
-        if runner.mounts:
+        if runner.toolchain:
             from unittest.mock import patch
             edited=ide.DEMO_SOURCE.replace("#42","#56")
             first=job(edited,mode="compile",profile="synthetic")
@@ -96,7 +96,7 @@ def main():
         auto = job(comment, profile="synthetic")
         assert plain["status"] == auto["status"] == "completed" and auto["bindings"] == [], auto
         print("autoload disabled, local collision, literals, comment, unknown label, missing ABI registers, multiline NEXT and syslib differential passed")
-        if runner.mounts:
+        if runner.toolchain:
             from unittest.mock import patch
             for source, stdin in ((ide.DEMO_SOURCE,""), (mixed,""),
                     (ide.DEMO_SOURCE.replace("#42","#101"),""),
@@ -107,14 +107,14 @@ def main():
                 try:
                     actual=fast.job(data)
                     with patch.object(ide,"synthetic_compile_command",
-                            side_effect=lambda path,binding:[slow.ick,"-b","-e","program.i",binding]):
+                            side_effect=lambda path,binding,root:[slow.ick,"-b","-e","program.i",binding]):
                         reference=slow.job(data)
                     assert actual["status"]==reference["status"]=="completed",(actual,reference)
                     assert actual["run"]["stdout"]==reference["run"]["stdout"],(actual,reference)
                     assert not actual["artifact_cache_hit"] and not reference["artifact_cache_hit"]
                 finally:
                     fast.close(); slow.close()
-            print("O0/O2 isolated differential passed")
+            print("O0/O2 native differential passed")
 
 
         result = job(ide.STARTER, mode="compile")
@@ -143,16 +143,29 @@ def main():
         with tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as outside:
             marker = Path(outside)/"synthetic-marker"
             marker.write_text("fixture")
-            # Check that only the synthetic job mount is visible and the net
-            # namespace is distinct, without probing host/private data.
-            code = ("import os,sys; assert not os.path.exists(sys.argv[1]);"
-                    "assert os.stat('/proc/self/ns/net').st_ino!=int(sys.argv[2]);"
-                    "assert os.environ['HOME']=='/tmp'; print('isolation passed')")
-            result = ide.bounded(ide.sandbox_prefix(root, runner.mounts) +
-                                 ["/usr/bin/python3","-I","-B","-c",code,str(marker),
-                                  str(os.stat("/proc/self/ns/net").st_ino)], threading.Event(), 3)
-            assert result["status"] == "finished" and result["exit_code"] == 0, result
+            code = ("import os,sys,resource; assert os.getcwd()==sys.argv[1];"
+                    "assert open(sys.argv[2]).read()=='fixture';"
+                    "assert os.stat('/proc/self/ns/net').st_ino==int(sys.argv[3]);"
+                    "assert resource.getrlimit(resource.RLIMIT_AS)==(1073741824,1073741824);"
+                    "assert resource.getrlimit(resource.RLIMIT_FSIZE)==(4194304,4194304);"
+                    "print('native working directory and process limits passed')")
+            result = ide.bounded(ide.native_prefix(root)+
+                                 ["/usr/bin/python3","-I","-B","-c",code,root,str(marker),
+                                  str(os.stat("/proc/self/ns/net").st_ino)], threading.Event(),3)
+            assert result["status"]=="finished" and result["exit_code"]==0,result
             print(result["stdout"].strip())
+        from concurrent.futures import ThreadPoolExecutor
+        def parallel(value):
+            other=ide.Runner(args.compiler)
+            try:
+                actual=other.job(dict(id="d"*32,mode="run",source=ide.DEMO_SOURCE.replace("#42",f"#{value}"),
+                                      stdin="",profile="synthetic"))
+                assert actual["status"]=="completed" and actual["run"]["stdout"]==f"{value}\n0\n0\n",actual
+            finally:
+                other.close()
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            list(pool.map(parallel,(21,79,33,88)))
+        print("concurrent native synthetic sessions passed")
     finally:
         runner.close()
 

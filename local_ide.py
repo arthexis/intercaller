@@ -1,4 +1,4 @@
-"""Local INTERCAL IDE with a fixed synthetic demo. Bubblewrap required."""
+"""Local INTERCAL IDE with a fixed synthetic demo. Native local execution for trusted source."""
 import argparse
 import contextlib
 import hmac
@@ -31,40 +31,31 @@ DEMO_DIR = ROOT / "examples/ide"
 DEMO_SOURCE = (DEMO_DIR / "identity.i").read_text(encoding="utf-8")
 
 
-def compiler_mount(path):
-    """Only distro ick or the documented immutable rootless toolchain layout."""
+def compiler_path(path):
+    """Use an executable selected by the local operator; detect pinned layout."""
     p = Path(path).resolve(strict=True)
     if not p.is_file() or not os.access(p, os.X_OK):
         raise ValueError("Compiler is not executable")
-    if p == Path("/usr/bin/ick"):
-        return [], "/usr/bin/ick"
     root = p.parent.parent
-    if (p.name != "ick" or p.parent.name != "bin" or
-            root.parent.name != "releases" or
-            not re.fullmatch(r"[0-9a-f]{64}", root.name) or
-            not (root / "usr/bin/ick").is_file()):
-        raise ValueError("Use /usr/bin/ick or an installed pinned Intercaller toolchain")
-    return ["--ro-bind", str(root), "/toolchain"], "/toolchain/bin/ick"
+    if (p.name == "ick" and p.parent.name == "bin" and
+            root.parent.name == "releases" and
+            re.fullmatch(r"[0-9a-f]{64}", root.name) and
+            (root / "usr/bin/ick").is_file()):
+        # C-INTERCAL passes its library paths through a shell.
+        if not re.fullmatch(r"[A-Za-z0-9_./-]+", str(root)):
+            raise ValueError("Pinned compiler path must be shell-safe")
+        return root, str(p)
+    if p != Path("/usr/bin/ick"):
+        raise ValueError("Use /usr/bin/ick or a pinned Intercaller toolchain")
+    return None, str(p)
 
 
-def sandbox_prefix(work, mounts):
-    # The only writable host mount is the private job directory. No home,
-    # /run, host /proc, credentials, project files or host networking.
-    args = ["/usr/bin/prlimit", "--core=0", "--cpu=12", "--as=1073741824",
+def native_prefix(work):
+    """Ordinary local process, bounded resources, private working directory."""
+    work = str(Path(work).resolve())
+    return ["/usr/bin/prlimit", "--core=0", "--cpu=12", "--as=1073741824",
             "--fsize=4194304", "--nofile=128", "--nproc=512", "--",
-            "/usr/bin/bwrap", "--unshare-all", "--die-with-parent",
-            "--new-session", "--cap-drop", "ALL", "--clearenv",
-            "--ro-bind", "/usr", "/usr"]
-    for name in ("/bin", "/lib", "/lib64", "/sbin"):
-        if os.path.exists(name):
-            args += ["--ro-bind", name, name]
-    if os.path.isdir("/usr/local"):
-        args += ["--tmpfs", "/usr/local"]
-    args += ["--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp",
-             "--dir", "/etc", "--bind", str(work), "/work", "--chdir", "/work",
-             "--setenv", "HOME", "/tmp", "--setenv", "PATH", "/usr/bin:/bin",
-             "--setenv", "LANG", "C", "--setenv", "LC_ALL", "C"]
-    return args + mounts + ["--"]
+            "/usr/bin/env", "-C", work, "TMPDIR="+work]
 
 
 def kill_group(p):
@@ -87,7 +78,7 @@ def bounded(argv, cancel, seconds, stdin=None):
                              start_new_session=True, env={"PATH": "/usr/bin:/bin", "LANG": "C"})
     except OSError:
         return {"status": "unavailable", "exit_code": None, "stdout": "",
-                "stderr": "Required isolated execution tool unavailable.",
+                "stderr": "Required local execution tool unavailable.",
                 "elapsed_ms": 0, "first_output_ms": None}
     try:
         with selectors.DefaultSelector() as sel:
@@ -183,21 +174,21 @@ def resolution_failure(message, elapsed):
 
 class Runner:
     def __init__(self, compiler):
-        self.mounts, self.ick = compiler_mount(compiler)
-        self.binding_cache = SyntheticCache("/toolchain/usr/include/ick-0.29" if self.mounts else None)
+        self.toolchain, self.ick = compiler_path(compiler)
+        self.binding_cache = SyntheticCache(str(self.toolchain / "usr/include/ick-0.29") if self.toolchain else None)
         self.artifacts = ArtifactCache()
         self.helpers = HelperCache()
-        self.stamp = toolchain_stamp(self.mounts)
+        self.stamp = toolchain_stamp(self.toolchain)
         self.lock = threading.Condition()
         self.active = None
         self.closed = False
 
     def preflight(self):
         with tempfile.TemporaryDirectory(prefix="intercaller-ide-") as tmp:
-            result = bounded(sandbox_prefix(tmp, self.mounts) +
+            result = bounded(native_prefix(tmp) +
                              ["/usr/bin/test", "-x", self.ick], threading.Event(), 3)
             if result["status"] != "finished" or result["exit_code"] != 0:
-                raise RuntimeError("Required Bubblewrap isolation or compiler unavailable")
+                raise RuntimeError("Required local compiler or process limits unavailable")
 
     def stop(self, job_id):
         with self.lock:
@@ -229,7 +220,7 @@ class Runner:
                 path = Path(tmp)
                 (path / "program.i").write_text(p["source"], encoding="utf-8")
                 (path / "stdin").write_text(p["stdin"], encoding="utf-8")
-                prefix = sandbox_prefix(tmp, self.mounts)
+                prefix = native_prefix(tmp)
                 command = [self.ick, "-b", "program.i"]
                 selected = []
                 profile_ms = {"parser": 0, "resolver": 0, "binding": 0}
@@ -239,16 +230,16 @@ class Runner:
                 resolution_started = time.monotonic()
                 if p.get("profile", "plain") == "synthetic" and autoload.needs_probe(p["source"]):
                     try:
-                        stamp = toolchain_stamp(self.mounts)
+                        stamp = toolchain_stamp(self.toolchain)
                         if stamp != self.stamp:
                             self.artifacts.clear()
                             self.helpers.clear()
                             self.binding_cache = SyntheticCache(self.binding_cache.include)
                             self.stamp = stamp
-                        probe = bounded(prefix + [self.ick, "--syntax-metadata", "program.i"], cancel, COMPILE_SECONDS)
+                        probe = bounded(prefix + [self.ick, "--syntax-metadata-private", "program.i"], cancel, COMPILE_SECONDS)
                         if probe["status"] != "finished" or probe["exit_code"] != 0:
                             if probe["status"] == "finished":
-                                probe["stderr"] += "\nNative syntax metadata required for synthetic autoload.\n"
+                                probe["stderr"] += "\nNative private-prelink syntax metadata compiler required for synthetic autoload.\n"
                             return {"status": "compile_failed" if probe["status"] == "finished" else probe["status"],
                                     "compile": probe, "run": None, "bindings": []}
                         profile_ms["parser"] = probe["elapsed_ms"]
@@ -267,8 +258,8 @@ class Runner:
                                         "compile": generated, "run": None, "bindings": []}
                             profile_ms["binding"] = round((time.monotonic()-stage)*1000,2)
                             command = [self.ick, "-b", "-e", "program.i", binding_file]
-                            if self.mounts:
-                                command = synthetic_compile_command(path, binding_file)
+                            if self.toolchain:
+                                command = synthetic_compile_command(path, binding_file, self.toolchain)
                                 artifact_key = (self.stamp, p["source"], autoload.native_identity_source(selected, grants))
                     except (OSError, ValueError) as error:
                         self.artifacts.clear()
@@ -293,8 +284,15 @@ class Runner:
                     if compile_result["status"] != "finished":
                         result["status"] = compile_result["status"]
                     return result
+                executable = path / "program"
+                if not executable.is_file() or executable.is_symlink() or not os.access(executable, os.X_OK):
+                    result["compile"] = dict(compile_result, exit_code=1,
+                        stderr=compile_result["stderr"]+"\nCompiler did not produce an executable.\n")
+                    self.artifacts.clear()
+                    self.helpers.clear()
+                    return result
                 if artifact_key is not None and not artifact_hit and not cancel.is_set():
-                    if toolchain_stamp(self.mounts) == self.stamp:
+                    if toolchain_stamp(self.toolchain) == self.stamp:
                         self.artifacts.remember(artifact_key, path / "program", compile_result)
                         self.helpers.remember(path)
                 if cancel.is_set():
@@ -304,7 +302,7 @@ class Runner:
                     result["status"] = "compiled"
                     return result
                 with (path / "stdin").open("rb") as inp:
-                    run_result = bounded(prefix + ["/work/program", "+wimpmode"], cancel,
+                    run_result = bounded(prefix + ["./program", "+wimpmode"], cancel,
                                          RUN_SECONDS, stdin=inp)
                 result["run"] = run_result
                 result["status"] = (("completed" if run_result["exit_code"] == 0 else "run_failed")
@@ -324,7 +322,7 @@ body{font:16px system-ui;margin:24px;max-width:1100px;background:#172029;color:#
 h1{font-size:22px}label{display:block;margin:12px 0 6px}textarea,pre{box-sizing:border-box;width:100%;padding:12px;background:#0c131a;color:#edf2f7;border:1px solid #506070;border-radius:6px;font:14px monospace}
 textarea{min-height:80px}#source{min-height:220px}pre{min-height:44px;white-space:pre-wrap;overflow-wrap:anywhere}button{padding:9px 16px;margin:12px 8px 0 0}#status{font-weight:600}
 </style><h1>Intercaller · local IDE</h1>
-<p>Isolated INTERCAL · optional synthetic identity · no live providers</p>
+<p>Native INTERCAL · trusted local source only · no live providers</p>
 <label><input type="checkbox" id="auto"> Compile on edit (120 ms synthetic / 250 ms plain)</label>
 <label for="profile">Bindings</label><select id="profile"><option value="plain">Plain INTERCAL</option><option value="synthetic">Autoload synthetic extensions</option></select>
 <button id="demo">Load identity example</button>
@@ -499,7 +497,7 @@ def main():
             finally:
                 runner.close()
     except (ValueError, RuntimeError, OSError):
-        parser.exit(1, "Compiler or required Linux isolation unavailable. No unsandboxed execution.\n")
+        parser.exit(1, "Compiler or required Linux process limits unavailable.\n")
 
 
 if __name__ == "__main__":

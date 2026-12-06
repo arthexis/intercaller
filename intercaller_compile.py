@@ -1,4 +1,4 @@
-"""CLI frontend for the same isolated native compiler used by the IDE."""
+"""CLI frontend for the same native compiler used by the IDE."""
 import argparse
 import json
 import os
