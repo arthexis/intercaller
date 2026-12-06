@@ -1,0 +1,104 @@
+{
+  "compiler_sha256": "a2d387a5d8b5e9ab79a8656a746414e58ffc1f5ceb0d01a73f3c5f0912682336",
+  "syslib_sha256": "f538fb6d91706e7a5b87fb1e296c9c7b5eb94c9e5bd2b390d27b708c4aff9469",
+  "case": "arithmetic",
+  "iterations": 500000,
+  "platform": "aarch64",
+  "load_average": [
+    3.884765625,
+    3.072265625,
+    3.04150390625
+  ],
+  "results": [
+    {
+      "mode": "c",
+      "samples": [
+        {
+          "wall_ns": 4383885,
+          "max_rss_kib": 1184,
+          "cpu_seconds": 0.004211
+        },
+        {
+          "wall_ns": 5618425,
+          "max_rss_kib": 1184,
+          "cpu_seconds": 0.005301
+        },
+        {
+          "wall_ns": 6947059,
+          "max_rss_kib": 1172,
+          "cpu_seconds": 0.005774
+        }
+      ],
+      "median_cpu_seconds": 0.005301,
+      "median_wall_ns": 5618425
+    },
+    {
+      "mode": "cpython",
+      "samples": [
+        {
+          "wall_ns": 211397747,
+          "max_rss_kib": 8684,
+          "cpu_seconds": 0.210036
+        },
+        {
+          "wall_ns": 267455556,
+          "max_rss_kib": 8684,
+          "cpu_seconds": 0.243548
+        },
+        {
+          "wall_ns": 255947316,
+          "max_rss_kib": 8684,
+          "cpu_seconds": 0.245433
+        }
+      ],
+      "median_cpu_seconds": 0.243548,
+      "median_wall_ns": 255947316
+    },
+    {
+      "mode": "stock",
+      "samples": [
+        {
+          "wall_ns": 1009197623,
+          "max_rss_kib": 1352,
+          "cpu_seconds": 0.996242
+        },
+        {
+          "wall_ns": 1063711593,
+          "max_rss_kib": 1336,
+          "cpu_seconds": 1.008432
+        },
+        {
+          "wall_ns": 1072164583,
+          "max_rss_kib": 1352,
+          "cpu_seconds": 1.002923
+        }
+      ],
+      "median_cpu_seconds": 1.002923,
+      "median_wall_ns": 1063711593
+    },
+    {
+      "mode": "native",
+      "samples": [
+        {
+          "wall_ns": 29777077,
+          "max_rss_kib": 1352,
+          "cpu_seconds": 0.029223
+        },
+        {
+          "wall_ns": 31548693,
+          "max_rss_kib": 1352,
+          "cpu_seconds": 0.029649
+        },
+        {
+          "wall_ns": 35676576,
+          "max_rss_kib": 1344,
+          "cpu_seconds": 0.031434
+        }
+      ],
+      "median_cpu_seconds": 0.029649,
+      "median_wall_ns": 31548693
+    }
+  ],
+  "stock_sites": 0,
+  "native_sites": 3
+}

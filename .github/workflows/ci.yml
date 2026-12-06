@@ -76,3 +76,27 @@ jobs:
             useradd -m -s /bin/sh intercaller-ci
             runuser -u intercaller-ci -- /usr/bin/python3 -B /src/tests/toolchain_isolated.py
           '
+  upstream-compiler-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y intercal gcc patch
+      - run: |
+          curl --fail --silent --show-error --location --max-time 30 https://deb.debian.org/debian/pool/main/i/intercal/intercal_0.30.orig.tar.gz -o "$RUNNER_TEMP/intercal.tar.gz"
+          echo "b38b62a61a3cb5b0d3ce9f2d09c97bd74796979d532615073025a7fff6be1715  $RUNNER_TEMP/intercal.tar.gz" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/upstream"
+          tar -xzf "$RUNNER_TEMP/intercal.tar.gz" --strip-components=1 -C "$RUNNER_TEMP/upstream"
+          include=$(dirname "$(dpkg -L intercal | grep '/abcess.h$' | head -1)")
+          lib=$(dirname "$(dpkg -L intercal | grep '/libick.a$' | head -1)")
+          syslib=$(dpkg -L intercal | grep '/share/ick-[^/]*/syslib.i$' | head -1)
+          export ICKINCLUDEDIR="$include" ICKLIBDIR="$lib" ICKCSKELDIR="$(dirname "$syslib")"
+          /usr/bin/python3 benchmarks/upstream/build_native_compiler.py --source "$RUNNER_TEMP/upstream" --include "$include" --build-dir "$RUNNER_TEMP/compiler"
+          for part in positive negative deep options; do
+            /usr/bin/python3 benchmarks/upstream/compiler_contract.py --source "$RUNNER_TEMP/upstream" --ick "$RUNNER_TEMP/compiler/ick-native" --include "$include" --lib "$lib" --syslib "$syslib" --part "$part" --output "compiler-$part.json"
+          done
+          /usr/bin/python3 benchmarks/upstream/compiler_bench.py --ick "$RUNNER_TEMP/compiler/ick-native" --include "$include" --lib "$lib" --syslib "$syslib" --smoke --repeats 1 --output compiler-benchmark.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: upstream-compiler
+          path: compiler-*.json

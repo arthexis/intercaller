@@ -1,0 +1,23 @@
+[
+  {
+    "case": "depth72",
+    "sites": 1,
+    "lines": 1,
+    "exit": 0,
+    "diagnostics": []
+  },
+  {
+    "case": "depth80",
+    "sites": 1,
+    "lines": 0,
+    "exit": 123,
+    "diagnostics": [
+      "ICL123I\tPROGRAM HAS DISAPPEARED INTO THE BLACK LAGOON"
+    ]
+  },
+  {
+    "case": "custom-library",
+    "sites": 0,
+    "lines": 1
+  }
+]

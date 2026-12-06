@@ -1,0 +1,23 @@
+[
+  {
+    "case": "no-flow-opt",
+    "sites": 0,
+    "lines": 1,
+    "exit": 0,
+    "diagnostics": []
+  },
+  {
+    "case": "printflow",
+    "sites": 0,
+    "lines": 1,
+    "exit": 0,
+    "diagnostics": []
+  },
+  {
+    "case": "backtracking",
+    "sites": 0,
+    "lines": 5040,
+    "exit": 0,
+    "diagnostics": []
+  }
+]

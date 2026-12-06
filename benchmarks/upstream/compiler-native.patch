@@ -1,0 +1,485 @@
+--- a/src/perpet.c
++++ b/src/perpet.c
+@@ -70,7 +70,7 @@
+ # define CC "gcc"
+ #endif
+ 
+-#define ARGSTRING "abcdefghlmoptuvwxyCEFHOPUYX@"
++#define ARGSTRING "abcdefghlmoptuvwxyCEFHNOPUYX@"
+ 
+ /* unused st variable quiets a GCC4 warning */
+ #define ICK_SYSTEM(x) do{int st;if(showsystem)fprintf(stderr,"%s\n",x); \
+@@ -126,6 +126,8 @@
+ /*@null@*/ node* firstslat=0;      /* The first slat expression in the program */
+ /*@null@*/ node* prevslat=0;       /* The last slat expression used so far */
+ 
++static bool native_arithmetic; /* opt-in host arithmetic lowering */
++int native_arithmetic_prefix; /* eligible user tuple count, or zero */
+ static bool dooptimize;	/* do optimizations? (controlled by -O) */
+ static bool ick_clockface;	/* set up output to do IIII for IV */
+ 
+@@ -235,6 +237,7 @@
+   fprintf(stderr,"\t-E\t:never include system libraries (prevents -P)\n");
+   fprintf(stderr,"\t-t\t:traditional mode, accept only INTERCAL-72\n");
+   fprintf(stderr,"\t-C\t:clockface output (e.g. use IIII instead of IV)\n");
++  fprintf(stderr,"\t-N\t:experimental guarded native arithmetic (requires -b -Of)\n");
+   fprintf(stderr,"\t-O\t:optimize expresssions in generated code\n");
+   /* AIS: Changed the help message for the previous line (because the
+      function of -O has changed). I wrote the next group of options. */
+@@ -363,6 +366,9 @@
+       if(pickcompile) ick_lose(IE111, 1, (const char*) NULL); /* AIS */
+       break;
+ 
++    case 'N':
++      native_arithmetic = true;
++      break;
+     case 'O':
+       dooptimize = true;
+       variableconstants = false; /* AIS */
+@@ -646,6 +652,58 @@
+  * @param ick_sysdir The ick data directory.
+  * @note May (directly) call ick_lose() with IE127.
+  */
++/* Inspect only parsed user tuples, before automatic library inclusion.
++ * Reject all unknown/observable constructs rather than prove them harmless. */
++static int native_prefix(void)
++{
++  tuple *tp;
++  int calls = 0;
++  if (!native_arithmetic || !nocompilerbug || !dooptimize || !flowoptimize ||
++      ick_Base != 2 || nosyslib || pickcompile || useickec || multithread ||
++      opoverused || createsused || variableconstants || coopt || yukdebug ||
++      yukprofile || cdebug || useprintflow || ick_clcsemantics ||
++      ick_traditional || ick_checkforbugs || optdebug)
++    return 0;
++  for (tp=tuples; tp->type; ++tp) {
++    if (tp->exechance != 100 || tp->maybe || tp->preproc || tp->setweave ||
++        tp->onceagainflag != onceagain_NORMAL ||
++        (tp->label >= 1000 && tp->label <= 1999)) return 0;
++    switch (tp->type) {
++      case NEXT:
++        if (tp->u.target >= 5000 && tp->u.target <= 5699) return 0;
++        if (tp->u.target >= 1000 && tp->u.target <= 1999) {
++          if (tp->u.target != 1009 && tp->u.target != 1010) return 0;
++          ++calls;
++        }
++        break;
++      case GETS: case RESIZE: case STASH: case RETRIEVE:
++      case FORGET: case RESUME: case READ_OUT: case WRITE_IN: case GIVE_UP:
++        break;
++      default: return 0;
++    }
++  }
++  /* Prevent ordinary fall-through into appended syslib. */
++  return calls && tp>tuples && tp[-1].type==GIVE_UP ? (int)(tp-tuples) : 0;
++}
++
++/* Compare the actual opened stream, not merely its file name. */
++#include "native-syslib.h"
++static bool native_library_matches(FILE *stream)
++{
++  const char *const *line;
++  const unsigned char *p;
++  bool same = true;
++  if (fseek(stream,0L,SEEK_SET)!=0) return false;
++  for (line=native_syslib_lines; *line && same; ++line)
++    for (p=(const unsigned char*)*line; *p; ++p)
++      if (fgetc(stream) != *p) { same=false; break; }
++  if (same && fgetc(stream)!=EOF) same=false;
++  if (ferror(stream)) same=false;
++  if (fseek(stream,0L,SEEK_SET)!=0) ick_lose(IE127,1,(const char*)NULL);
++  clearerr(stream);
++  return same;
++}
++
+ static void check_syslib(/*@partial@*/ char *buffer,
+                          size_t size,
+                          /*@out@*/ bool *needsyslib,
+@@ -655,6 +713,7 @@
+     tuple *tp;
+     struct linerange_t *lp;
+ 
++    native_arithmetic_prefix = native_prefix();
+     if (nosyslib || pickcompile) { 
+ 	*needsyslib = false;
+ 	return;
+@@ -693,6 +752,9 @@
+ 					   "%s%d.%di", lp->libname, ick_Base, ick_Base);
+ 	    if (ick_findandfreopen(buffer, ick_sysdir, "r", argv0, stdin) == NULL)
+ 		ick_lose(IE127, 1, (const char*) NULL);
++    if (native_arithmetic_prefix &&
++        (lp->start != 1000 || !native_library_matches(stdin)))
++      native_arithmetic_prefix = 0;
+ #ifdef USE_YYRESTART
+ 	    yyrestart(stdin);
+ #endif /* USE_YYRESTART */
+--- /dev/null
++++ b/src/native-syslib.h
+@@ -0,0 +1,293 @@
++/* Exact reference syslib.i from C-INTERCAL 0.30. GPL-2.0-or-later. */
++static const char *const native_syslib_lines[] = {
++  "\t\tPLEASE KNOCK BEFORE ENTERING\n",
++  "\n",
++  "\t(1000)\tPLEASE IGNORE .4\n",
++  "\t\tPLEASE ABSTAIN FROM (1005)\n",
++  "\t(1009)\tDO STASH .1 + .2 + .5 + .6\n",
++  "\t\tDO .4 <- #1\n",
++  "\t\tDO (1004) NEXT\n",
++  "\t(1004)\tPLEASE FORGET #1\n",
++  "\t\tDO .3 <- '?.1$.2'~'#0$#65535'\n",
++  "\t\tDO .6 <- '&.1$.2'~'#0$#65535'\n",
++  "\t\tPLEASE DO .5 <- \"?!6~#32768'$#1\"~#3\n",
++  "\t\tDO (1002) NEXT\n",
++  "\t\tDO .4 <- #2\n",
++  "\t(1005)\tDO (1006) NEXT\n",
++  "\t(1999)\tDOUBLE OR SINGLE PRECISION OVERFLOW\n",
++  "\t(1002)\tDO (1001) NEXT\n",
++  "\t(1006)\tPLEASE FORGET #1\n",
++  "\t\tDO .5 <- '?\"!6~.6'~#1\"$#1'~#3\n",
++  "\t\tDO (1003) NEXT\n",
++  "\t\tDO .1 <- .3\n",
++  "\t\tDO .2 <- !6$#0'~'#32767$#1'\n",
++  "\t\tDO (1004) NEXT\n",
++  "\t(1003)\tDO (1001) NEXT\n",
++  "\t\tDO REINSTATE (1005)\n",
++  "\t(1007)\tPLEASE RETRIEVE .1 + .2 + .5 + .6\n",
++  "\t\tDO REMEMBER .4\n",
++  "\t\tPLEASE RESUME #2\n",
++  "\t(1001)\tDO RESUME .5\n",
++  "\t(1010)\tDO STASH .1 + .2 + .4\n",
++  "\t\tDO .4 <- .1\n",
++  "\t\tDO .1 <- '?.2$#65535'~'#0$#65535'\n",
++  "\t\tDO (1020) NEXT\n",
++  "\t\tPLEASE DO .2 <- .4\n",
++  "\t\tPLEASE DO (1009) NEXT\n",
++  "\t\tDO RETRIEVE .1 + .2 + .4\n",
++  "\t\tPLEASE RESUME #1\n",
++  "\t(1020)\tDO STASH .2 + .3\n",
++  "\t\tDO .2 <- #1\n",
++  "\t\tPLEASE DO (1021) NEXT\n",
++  "\t(1021)\tDO FORGET #1\n",
++  "\t\tDO .3 <- \"?!1~.2'$#1\"~#3\n",
++  "\t\tPLEASE DO .1 <- '?.1$.2'~'#0$#65535'\n",
++  "\t\tDO (1022) NEXT\n",
++  "\t\tDO .2 <- !2$#0'~'#32767$#1'\n",
++  "\t\tDO (1021) NEXT\n",
++  "\t(1023)\tPLEASE RESUME .3\n",
++  "\t(1022)\tDO (1023) NEXT\n",
++  "\t\tPLEASE RETRIEVE .2 + .3\n",
++  "\t\tPLEASE RESUME #2\n",
++  "\t(1030)\tDO ABSTAIN FROM (1033)\n",
++  "\t\tPLEASE ABSTAIN FROM (1032)\n",
++  "\t(1039)\tDO STASH :1 + .5\n",
++  "\t\tDO (1530) NEXT\n",
++  "\t\tDO .3 <- :1~#65535\n",
++  "\t\tPLEASE DO .5 <- :1~'#65280$#65280'\n",
++  "\t\tDO .5 <- '?\"!5~.5'~#1\"$#1'~#3\n",
++  "\t\tDO (1031) NEXT\n",
++  "\t(1032)\tDO (1033) NEXT\n",
++  "\t\tDO (1999) NEXT\n",
++  "\t(1031)\tDO (1001) NEXT\n",
++  "\t(1033)\tDO .4 <- .5\n",
++  "\t\tDO REINSTATE (1032)\n",
++  "\t\tPLEASE REINSTATE (1033)\n",
++  "\t\tDO RETRIEVE :1 + .5\n",
++  "\t\tPLEASE RESUME #2\n",
++  "\t(1040)\tPLEASE STASH .1 + .2 + .2 + :1 + :2 + :3\n",
++  "\t\tDO .2 <- #0\n",
++  "\t\tDO (1520) NEXT\n",
++  "\t\tDO STASH :1\n",
++  "\t\tPLEASE RETRIEVE .2\n",
++  "\t\tDO .1 <- .2\n",
++  "\t\tDO .2 <- #0\n",
++  "\t\tPLEASE DO (1520) NEXT\n",
++  "\t\tDO :2 <- :1\n",
++  "\t\tDO RETRIEVE .1 + .2 + :1\n",
++  "\t\tDO (1550) NEXT\n",
++  "\t\tPLEASE DO .3 <- :3\n",
++  "\t\tDO RETRIEVE :1 + :2 + :3\n",
++  "\t\tDO RESUME #1\n",
++  "\t(1050)\tPLEASE STASH :2 + :3 + .5\n",
++  "\t\tDO :2 <- .1\n",
++  "\t\tPLEASE DO (1550) NEXT\n",
++  "\t\tDO .5 <- :3~'#65280$#65280'\n",
++  "\t\tDO .5 <- '?\"!5~.5'~#1\"$#1'~#3\n",
++  "\t\tDO (1051) NEXT\n",
++  "\t\tDO (1999) NEXT\n",
++  "\t(1051)\tDO (1001) NEXT\n",
++  "\t\tDO .2 <- :3\n",
++  "\t\tPLEASE RETRIEVE :2 + :3 + .5\n",
++  "\t\tDO RESUME #2\n",
++  "\t(1500)\tPLEASE ABSTAIN FROM (1502)\n",
++  "\t\tPLEASE ABSTAIN FROM (1506)\n",
++  "\t(1509)\tPLEASE STASH :1 + .1 + .2 + .3 + .4 + .5 + .6\n",
++  "\t\tDO .1 <- :1~#65535\n",
++  "\t\tPLEASE DO .2 <- :2~#65535\n",
++  "\t\tDO (1009) NEXT\n",
++  "\t\tDO .5 <- .3\n",
++  "\t\tPLEASE DO .6 <- .4\n",
++  "\t\tDO .1 <- :1~'#65280$#65280'\n",
++  "\t\tDO .2 <- :2~'#65280$#65280'\n",
++  "\t\tDO (1009) NEXT\n",
++  "\t\tDO .1 <- .3\n",
++  "\t\tPLEASE DO (1503) NEXT\n",
++  "\t\tDO .6 <- .4\n",
++  "\t\tDO .2 <- #1\n",
++  "\t\tDO (1009) NEXT\n",
++  "\t\tDO .1 <- .3\n",
++  "\t\tDO (1501) NEXT\n",
++  "\t(1504)\tPLEASE RESUME .6\n",
++  "\t(1503)\tDO (1504) NEXT\n",
++  "\t(1501)\tDO .2 <- .5\n",
++  "\t\tDO .5 <- '?\"'&.6$.4'~#1\"$#2'~#3\n",
++  "\t\tDO (1505) NEXT\n",
++  "\t(1506)\tDO (1502) NEXT\n",
++  "\t\tPLEASE DO (1999) NEXT\n",
++  "\t(1505)\tDO (1001) NEXT\n",
++  "\t(1502)\tDO :4 <- .5\n",
++  "\t\tDO (1520) NEXT\n",
++  "\t\tDO :3 <- :1\n",
++  "\t\tPLEASE RETRIEVE :1 + .1 + .2 + .3 + .4 + .5 + .6\n",
++  "\t\tDO REINSTATE (1502)\n",
++  "\t\tDO REINSTATE (1506)\n",
++  "\t\tPLEASE RESUME #3\n",
++  "\t(1510)\tDO STASH :1 + :2 + :4\n",
++  "\t\tDO :1 <- \"'?\":2~'#65535$#0'\"$#65535'~'#0$#65535'\"$\n",
++  "\t\t     \"'?\":2~'#0$#65535'\"$#65535'~'#0$#65535'\"\n",
++  "\t\tDO :2 <- #1\n",
++  "\t\tDO (1509) NEXT\n",
++  "\t\tPLEASE RETRIEVE :1\n",
++  "\t\tDO :2 <- :3\n",
++  "\t\tPLEASE DO (1509) NEXT\n",
++  "\t\tDO RETRIEVE :2 + :4\n",
++  "\t\tPLEASE RESUME #1\n",
++  "\t(1520)\tPLEASE STASH .3 + .4\n",
++  "\t\tDO .3 <- .1~#43690\n",
++  "\t\tDO (1525) NEXT\n",
++  "\t\tPLEASE DO .4 <- 'V.3$\".2~#43690\"'~'#0$#65535'\n",
++  "\t\tDO .3 <- .1~#21845\n",
++  "\t\tPLEASE DO (1525) NEXT\n",
++  "\t\tDO :1 <- .4$\"'V.3$\".2~#21845\"'~'#0$#65535'\"\n",
++  "\t\tPLEASE RETRIEVE .3 + .4\n",
++  "\t\tDO RESUME #1\n",
++  "\t(1525)\tDO .3 <- '\"'\"'\"!3$#0'~'#32767$#1'\"$#0'~'#32767$\n",
++  "\t\t     #1'\"$#0'~'#16383$#3'\"$#0'~'#4095$#15'\n",
++  "\t\tPLEASE RESUME #1\n",
++  "\t(1530)\tDO STASH :2 + :3 + .3 + .5\n",
++  "\t\tDO :1 <- #0\n",
++  "\t\tDO :2 <- .2\n",
++  "\t\tDO .3 <- #1\n",
++  "\t\tDO (1535) NEXT\n",
++  "\t(1535)\tPLEASE FORGET #1\n",
++  "\t\tDO .5 <- \"?!1~.3'$#1\"~#3\n",
++  "\t\tDO (1531) NEXT\n",
++  "\t\tDO (1500) NEXT\n",
++  "\t\tDO :1 <- :3\n",
++  "\t\tPLEASE DO (1533) NEXT\n",
++  "\t(1531)\tPLEASE DO (1001) NEXT\n",
++  "\t(1533)\tDO FORGET #1\n",
++  "\t\tDO .3 <- !3$#0'~'#32767$#1'\n",
++  "\t\tDO :2 <- \":2~'#0$#65535'\"$\"'\":2~'#32767$#0'\"$\n",
++  "\t\t     #0'~'#32767$#1'\"\n",
++  "\t\tPLEASE DO .5 <- \"?!3~.3'$#1\"~#3\n",
++  "\t\tDO (1532) NEXT\n",
++  "\t\tDO (1535) NEXT\n",
++  "\t(1532)\tDO (1001) NEXT\n",
++  "\t\tPLEASE RETRIEVE :2 + :3 + .3 + .5\n",
++  "\t\tDO RESUME #2\n",
++  "\t(1540)\tPLEASE ABSTAIN FROM (1541)\n",
++  "\t\tDO ABSTAIN FROM (1542)\n",
++  "\t(1549)\tPLEASE STASH :1 + :2 + :4 + :5 + .1 + .2 + .5\n",
++  "\t\tDO .1 <- :1~#65535\n",
++  "\t\tPLEASE DO .2 <- :2~'#65280$#65280'\n",
++  "\t\tDO .5 <- :1~'#65280$#65280'\n",
++  "\t\tDO (1530) NEXT\n",
++  "\t\tDO :3 <- :1\n",
++  "\t\tDO .2 <- :2~#65535\n",
++  "\t\tPLEASE DO (1530) NEXT\n",
++  "\t\tDO :5 <- :1\n",
++  "\t\tDO .1 <- .5\n",
++  "\t\tDO (1530) NEXT\n",
++  "\t\tDO :4 <- :1\n",
++  "\t\tPLEASE DO :1 <- \":3~'#65280$#65280'\"$\":4~'#65280$\n",
++  "\t\t     #65280'\"\n",
++  "\t\tDO .5 <- ':1~:1'~#1\n",
++  "\t\tDO .2 <- :2~'#65280$#65280'\n",
++  "\t\tDO (1530) NEXT\n",
++  "\t\tPLEASE DO .5 <- '\"':1~:1'~#1\"$.5'~#3\n",
++  "\t\tDO .1 <- :3~#65535\n",
++  "\t\tDO .2 <- #0\n",
++  "\t\tDO (1520) NEXT\n",
++  "\t\tPLEASE DO :2 <- :1\n",
++  "\t\tPLEASE DO .1 <- :4~#65535\n",
++  "\t\tDO (1520) NEXT\n",
++  "\t\tDO (1509) NEXT\n",
++  "\t\tDO .5 <- !5$\":4~#3\"'~#15\n",
++  "\t\tDO :1 <- :3\n",
++  "\t\tDO :2 <- :5\n",
++  "\t\tDO (1509) NEXT\n",
++  "\t\tPLEASE DO .5 <- !5$\":4~#3\"'~#172\n",
++  "\t\tDO .5 <- '?\"!5~.5'~#1\"$#1'~#3\n",
++  "\t\tPLEASE RETRIEVE :4\n",
++  "\t(1541)\tDO :4 <- .5\n",
++  "\t\tDO (1543) NEXT\n",
++  "\t(1542)\tDO (1544) NEXT\n",
++  "\t\tPLEASE DO (1999) NEXT\n",
++  "\t(1543)\tDO (1001) NEXT\n",
++  "\t(1544)\tDO REINSTATE (1541)\n",
++  "\t\tPLEASE REINSTATE (1542)\n",
++  "\t\tPLEASE RETRIEVE :1 + :2 + :5 + .1 + .2 + .5\n",
++  "\t\tDO RESUME #2\n",
++  "\t(1550)\tDO STASH :1 + :4 + :5 + .5\n",
++  "\t\tDO :3 <- #0\n",
++  "\t\tDO .5 <- '?\"':2~:2'~#1\"$#1'~#3\n",
++  "\t\tPLEASE DO (1551) NEXT\n",
++  "\t\tDO :4 <- #1\n",
++  "\t\tPLEASE DO (1553) NEXT\n",
++  "\t(1553)\tDO FORGET #1\n",
++  "\t\tDO .5 <- '?\":2~'#32768$#0'\"$#2'~#3\n",
++  "\t\tDO (1552) NEXT\n",
++  "\t\tDO :2 <- \":2~'#0$#65535'\"$\"'\":2~'#32767$#0'\"$#\n",
++  "\t\t     0'~'#32767$#1'\"\n",
++  "\t\tPLEASE DO :4 <- \":4~'#0$#65535'\"$\"'\":4~'#32767\n",
++  "\t\t     $#0'\"$#0'~'#32767$#1'\"\n",
++  "\t\tDO (1553) NEXT\n",
++  "\t(1552)\tDO (1001) NEXT\n",
++  "\t(1556)\tPLEASE FORGET #1\n",
++  "\t\tDO :5 <- \"'?\":1~'#65535$#0'\"$\":2~'#65535$#0'\"'\n",
++  "\t\t     ~'#0$#65535'\"$\"'?\":1~'#0$#65535'\"$\":2~'#0$\n",
++  "\t\t     #65535'\"'~'#0$#65535'\"\n",
++  "\t\tDO .5 <- '?\"'&\"':2~:5'~'\"'?\"'?\":5~:5\"~\"#65535$\n",
++  "\t\t     #65535\"'~'#65535$#0'\"$#32768'~'#0$#65535'\"\n",
++  "\t\t     $\"'?\":5~:5\"~\"#65535$#65535\"'~'#0$#65535'\"'\n",
++  "\t\t     \"$\"':5~:5'~#1\"'~#1\"$#2'~#3\n",
++  "\t\tDO (1554) NEXT\n",
++  "\t\tDO :5 <- :3\n",
++  "\t\tDO (1510) NEXT\n",
++  "\t\tPLEASE DO :1 <- :3\n",
++  "\t\tDO :3 <- \"'V\":4~'#65535$#0'\"$\":5~'#65535$#0'\"'\n",
++  "\t\t     ~'#0$#65535'\"$\"'V\":4~'#0$#65535'\"$\":5~'#0$\n",
++  "\t\t     #65535'\"'~'#0$#65535'\"\n",
++  "\t\tDO (1555) NEXT\n",
++  "\t(1554)\tPLEASE DO (1001) NEXT\n",
++  "\t(1555)\tDO FORGET #1\n",
++  "\t\tDO .5 <- \"?':4~#1'$#2\"~#3\n",
++  "\t\tDO (1551) NEXT\n",
++  "\t\tDO :2 <- \":2~'#0$#65534'\"$\":2~'#65535$#0'\"\n",
++  "\t\tDO :4 <- \":4~'#0$#65534'\"$\":4~'#65535$#0'\"\n",
++  "\t\tPLEASE DO (1556) NEXT\n",
++  "\t(1551)\tDO (1001) NEXT\n",
++  "\t\tPLEASE RETRIEVE :1 + :4 + :5 + .5\n",
++  "\t\tPLEASE RESUME #2\n",
++  "\t(1900)\tDO STASH .2 + .3 + .5\n",
++  "\t\tDO .1 <- #0\n",
++  "\t\tDO .2 <- #1\n",
++  "\t\tPLEASE DO (1901) NEXT\n",
++  "\t(1901)\tDO FORGET #1\n",
++  "\t\tDO %50 .1 <- 'V.1$.2'~'#0$#65535'\n",
++  "\t\tDO .2 <- !2$#0'~'#32767$#1'\n",
++  "\t\tPLEASE DO .5 <- \"?!2~.2'$#1\"~#3\n",
++  "\t\tDO (1902) NEXT\n",
++  "\t\tDO (1901) NEXT\n",
++  "\t(1902)\tDO (1001) NEXT\n",
++  "\t\tDO RETRIEVE .2 + .3 + .5\n",
++  "\t\tPLEASE RESUME #2\n",
++  "\t(1910)\tPLEASE STASH .1 + .3 + .5 + :1 + :2 + :3\n",
++  "\t\tDO .3 <- #65524\n",
++  "\t\tDO :1 <- #6\n",
++  "\t\tDO (1911) NEXT\n",
++  "\t\tPLEASE NOTE THAT YOU CAN'T GET THERE FROM HERE\n",
++  "\t(1912)\tDO (1001) NEXT\n",
++  "\t(1911)\tDO FORGET #1\n",
++  "\t\tPLEASE DO (1900) NEXT\n",
++  "\t\tDO :2 <- .1\n",
++  "\t\tDO (1500) NEXT\n",
++  "\t\tPLEASE DO :1 <- :3\n",
++  "\t\tDO .1 <- .3\n",
++  "\t\tDO (1020) NEXT\n",
++  "\t\tPLEASE DO .3 <- .1\n",
++  "\t\tDO .5 <- '?\"!3~.3'~#1\"$#2'~#3\n",
++  "\t\tDO (1912) NEXT\n",
++  "\t\tDO .1 <- #12\n",
++  "\t\tPLEASE DO (1050) NEXT\n",
++  "\t\tDO RETRIEVE .1\n",
++  "\t\tDO (1530) NEXT\n",
++  "\t\tDO :2 <- #32768\n",
++  "\t\tDO (1500) NEXT\n",
++  "\t\tPLEASE DO .2 <- :3~'#65280$#65280'\n",
++  "\t\tPLEASE RETRIEVE .3 + .5 + :1 + :2 + :3\n",
++  "\t\tDO RESUME #1\n",
++  0
++};
+--- a/src/feh2.c
++++ b/src/feh2.c
+@@ -2115,6 +2115,39 @@
+ 	break;
+ 
+     case NEXT:
++      /* A whole-program eligibility pass has established that these
++       * user calls cannot observe internal syslib effects. Keep the
++       * original NEXT and body for resource/ignore/trace fallback. */
++      if (native_arithmetic_prefix > 0 &&
++          tn-tuples < native_arithmetic_prefix && !tn->optversion &&
++          (tn->u.target == 1009 || tn->u.target == 1010)) {
++        atom *v;
++        unsigned long ix[6];
++        unsigned int found=0, j;
++        for (v=oblist; v<obdex; ++v)
++          if (v->type==ick_ONESPOT && v->extindex>=1 && v->extindex<=6) {
++            ix[v->extindex-1]=v->intindex;
++            found |= 1U << (v->extindex-1);
++          }
++        if (found==63) {
++          (void) fprintf(fp, "\t/* guarded native syslib %u */\n"
++             "\tif (!ick_printflow && ick_nextindex>=0 && "
++             "ick_nextindex<=ick_MAXNEXT-16",tn->u.target);
++          for (j=0;j<6;++j)
++            (void) fprintf(fp," && !ick_oneforget[%lu]",ix[j]);
++          (void) fputs(") {\n",fp);
++          if (tn->u.target==1009)
++            (void) fprintf(fp,"\tunsigned long sum=(unsigned long)ick_onespots[%lu]+ick_onespots[%lu];\n"
++                 "\tick_onespots[%lu]=(ick_type16)sum;\n"
++                 "\tick_onespots[%lu]=sum>65535UL?2:1;\n",ix[0],ix[1],ix[2],ix[3]);
++          else
++            (void) fprintf(fp,"\tick_onespots[%lu]=(ick_type16)(ick_onespots[%lu]-ick_onespots[%lu]);\n",
++                 ix[2],ix[0],ix[1]);
++          (void) fprintf(fp,"\t} else {ick_pushnext(%d); goto L%u;}} case %d:;{;\n",
++            (int)(tn-tuples+1),tn->u.target,(int)(tn-tuples+1));
++          break;
++        }
++      }
+       /* AIS: if using ickec, use its features for the next */
+       if(useickec)
+       {
+--- a/src/feh.h
++++ b/src/feh.h
+@@ -32,6 +32,7 @@
+ 			         -1, just to cause a bit more confusion) */
+ extern const assoc vartypes[];
+ 
++extern int native_arithmetic_prefix; /* eligible user tuple count */
+ extern bool useprintflow; /* AIS */
+ 
+ /* feh.h ends here */
+--- a/buildaux/Makefile.am
++++ b/buildaux/Makefile.am
+@@ -126,7 +126,7 @@
+ 	@echo "Running splint on ick..."
+ 	-(for x in $(ick_SOURCES); do echo $(top_srcdir)/$$x; done) | xargs splint $(SPLINTOPTS) -exportlocal -redef
+ 
+-EXTRA_DIST = pit etc BUGS src/abcessh.in src/feh.h src/fiddle.h src/ick_ec.h \
++EXTRA_DIST = src/native-syslib.h pit etc BUGS src/abcessh.in src/feh.h src/fiddle.h src/ick_ec.h \
+              src/ick.h src/ick_lose.h src/oil.h src/pick1.h src/pick2.h \
+              src/sizes.h src/uncommon.h src/yuk.h src/parser.y src/lexer.l \
+              doc/Makefile doc/fdl-1-2.txi doc/fix83.pl doc/fixtoc.pl \
+--- a/buildaux/Makefile.in
++++ b/buildaux/Makefile.in
+@@ -376,7 +376,7 @@
+ 
+ # How to run splint on this code
+ SPLINTOPTS = -I. -I$(top_srcdir)/src +quiet -warnposix -boolops -predboolint
+-EXTRA_DIST = pit etc BUGS src/abcessh.in src/feh.h src/fiddle.h src/ick_ec.h \
++EXTRA_DIST = src/native-syslib.h pit etc BUGS src/abcessh.in src/feh.h src/fiddle.h src/ick_ec.h \
+              src/ick.h src/ick_lose.h src/oil.h src/pick1.h src/pick2.h \
+              src/sizes.h src/uncommon.h src/yuk.h src/parser.y src/lexer.l \
+              doc/Makefile doc/fdl-1-2.txi doc/fix83.pl doc/fixtoc.pl \

@@ -1,0 +1,23 @@
+[
+  {
+    "case": "random",
+    "sites": 64,
+    "lines": 448,
+    "exit": 0,
+    "diagnostics": []
+  },
+  {
+    "case": "boundary",
+    "sites": 22,
+    "lines": 264,
+    "exit": 0,
+    "diagnostics": []
+  },
+  {
+    "case": "arithmetic",
+    "sites": 3,
+    "lines": 1,
+    "exit": 0,
+    "diagnostics": []
+  }
+]

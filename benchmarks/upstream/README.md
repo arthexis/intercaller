@@ -78,3 +78,10 @@ Run native_arithmetic.py with --source, --syslib, --include, --lib,
 --output and --case arithmetic or alias. The guarded lowering is
 restricted to known templates, not wired into the compiler or runtime.
 Use --contract-only boundary, control or backtracking for bounded tests.
+
+## Compiler-level native arithmetic
+
+See [compiler patch and measured results](../results/compiler-native-2026-12-05/README.md).
+The isolated compiler-native.patch adds experimental -N. Build with
+build_native_compiler.py; test with compiler_contract.py and compiler_bench.py.
+No production integration or automatic use.
