@@ -31,3 +31,21 @@ jobs:
             benchmark-smoke.json
             benchmark-steady.json
             benchmark-select.json
+  upstream-runtime-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y intercal
+      - run: |
+          curl --fail --silent --show-error --location --max-time 30 https://deb.debian.org/debian/pool/main/i/intercal/intercal_0.30.orig.tar.gz -o "$RUNNER_TEMP/intercal.tar.gz"
+          echo "b38b62a61a3cb5b0d3ce9f2d09c97bd74796979d532615073025a7fff6be1715  $RUNNER_TEMP/intercal.tar.gz" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/upstream"
+          tar -xzf "$RUNNER_TEMP/intercal.tar.gz" --strip-components=1 -C "$RUNNER_TEMP/upstream"
+          include=$(dirname "$(dpkg -L intercal | grep '/abcess.h$' | head -1)")
+          lib=$(dirname "$(dpkg -L intercal | grep '/libick.a$' | head -1)")
+          /usr/bin/python3 benchmarks/upstream/pool_bench.py --smoke --repeats 1 --source "$RUNNER_TEMP/upstream" --include "$include" --lib "$lib" --output upstream-runtime.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: upstream-runtime
+          path: upstream-runtime.json

@@ -1,0 +1,189 @@
+{
+  "revision": "e92e76a02b1641742e21dbdae731d99d30857f1a",
+  "compiler_sha256": "027b52b93cd4f806a3e335ce47bc4a45dc3d481a8f61d2b67ec92766ca824e05",
+  "stock_source_sha256": "c0485cbdcb9716489fb57e2693ae2f9265222e5dbc2d61829b6444f27472bf0b",
+  "load_average": [
+    3.49267578125,
+    3.32275390625,
+    3.18896484375
+  ],
+  "platform": "aarch64",
+  "fixtures": [
+    {
+      "fixture": "ignorret.i",
+      "flags": [],
+      "lines": 2,
+      "sha256": "8d58f634a5b5051db5ee0bb9d005779b382be410e8ebd5144590f2f0429f9220"
+    },
+    {
+      "fixture": "ignorearray.i",
+      "flags": [],
+      "lines": 6,
+      "sha256": "3335f9790f8b4e6849989e2311e2fa7d89f84c5099a49c4fd721b62de8320735"
+    },
+    {
+      "fixture": "permute.i",
+      "flags": [
+        "-m"
+      ],
+      "lines": 5040,
+      "sha256": "cb5335300f8488e11afd5b37fb9de99aefa22fc7688e35b1384e9d5c50ebfb33"
+    },
+    {
+      "fixture": "alias-restore.i",
+      "flags": [
+        "-Of"
+      ],
+      "lines": 3,
+      "sha256": "f1f82afde2cb0b89f436a22c3a6d6b8868538062956d8d16255a96102a1c6cf3"
+    },
+    {
+      "fixture": "underflow.i",
+      "error": "ICL436I",
+      "exit": 180
+    }
+  ],
+  "results": [
+    {
+      "case": "scalar-stash",
+      "implementation": "stock",
+      "iterations": 500000,
+      "samples": [
+        {
+          "wall_ns": 1029450162,
+          "max_rss_kib": 1164,
+          "cpu_seconds": 1.013772
+        },
+        {
+          "wall_ns": 1030258998,
+          "max_rss_kib": 1164,
+          "cpu_seconds": 1.015042
+        },
+        {
+          "wall_ns": 1048419616,
+          "max_rss_kib": 1164,
+          "cpu_seconds": 1.020397
+        }
+      ],
+      "median_wall_ns": 1030258998,
+      "median_cpu_seconds": 1.015042,
+      "allocations": {
+        "malloc": 7000225,
+        "calloc": 5,
+        "realloc": 0,
+        "free_nonnull": 7000230,
+        "requested_bytes": 280009378
+      }
+    },
+    {
+      "case": "scalar-stash",
+      "implementation": "pool",
+      "iterations": 500000,
+      "samples": [
+        {
+          "wall_ns": 710646771,
+          "max_rss_kib": 1156,
+          "cpu_seconds": 0.702574
+        },
+        {
+          "wall_ns": 703288358,
+          "max_rss_kib": 1164,
+          "cpu_seconds": 0.702028
+        },
+        {
+          "wall_ns": 714122598,
+          "max_rss_kib": 1164,
+          "cpu_seconds": 0.702086
+        }
+      ],
+      "median_wall_ns": 710646771,
+      "median_cpu_seconds": 0.702086,
+      "allocations": {
+        "malloc": 7,
+        "calloc": 5,
+        "realloc": 0,
+        "free_nonnull": 5,
+        "requested_bytes": 658
+      }
+    },
+    {
+      "case": "stash",
+      "implementation": "stock",
+      "iterations": 500000,
+      "samples": [
+        {
+          "wall_ns": 1231113722,
+          "max_rss_kib": 1148,
+          "cpu_seconds": 1.116708
+        },
+        {
+          "wall_ns": 1126566492,
+          "max_rss_kib": 1164,
+          "cpu_seconds": 1.106786
+        },
+        {
+          "wall_ns": 1118190056,
+          "max_rss_kib": 1164,
+          "cpu_seconds": 1.105153
+        }
+      ],
+      "median_wall_ns": 1126566492,
+      "median_cpu_seconds": 1.106786,
+      "allocations": {
+        "malloc": 8500227,
+        "calloc": 7,
+        "realloc": 0,
+        "free_nonnull": 8500232,
+        "requested_bytes": 552009923
+      }
+    },
+    {
+      "case": "stash",
+      "implementation": "pool",
+      "iterations": 500000,
+      "samples": [
+        {
+          "wall_ns": 1219074069,
+          "max_rss_kib": 1164,
+          "cpu_seconds": 0.841673
+        },
+        {
+          "wall_ns": 843188243,
+          "max_rss_kib": 1164,
+          "cpu_seconds": 0.827261
+        },
+        {
+          "wall_ns": 852782645,
+          "max_rss_kib": 1164,
+          "cpu_seconds": 0.828731
+        }
+      ],
+      "median_wall_ns": 852782645,
+      "median_cpu_seconds": 0.828731,
+      "allocations": {
+        "malloc": 2000009,
+        "calloc": 7,
+        "realloc": 0,
+        "free_nonnull": 2000007,
+        "requested_bytes": 292001203
+      }
+    }
+  ],
+  "stash_contract": {
+    "stock": {
+      "malloc": 903,
+      "calloc": 0,
+      "realloc": 0,
+      "free_nonnull": 903,
+      "requested_bytes": 36120
+    },
+    "pool": {
+      "malloc": 772,
+      "calloc": 0,
+      "realloc": 0,
+      "free_nonnull": 772,
+      "requested_bytes": 30880
+    }
+  },
+  "select_contract": "2971040 stock/candidate SELECT comparisons passed (bases 2..7)"
+}
