@@ -30,7 +30,13 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(self.call(grants={}), (ic.DENIED,0,0))
         old = ic.grant_for(self.f)
         self.f["argument"]["max"] = 101
-        self.assertEqual(self.call(grants={"15800":old}), (ic.DENIED,0,0))
+        self.assertEqual(self.call(grants={"4800":old}), (ic.DENIED,0,0))
+
+    def test_legacy_grants_never_migrate_implicitly(self):
+        old = copy.deepcopy(self.f)
+        old["label"] = 15800
+        self.assertEqual(self.call(grants={"15800": ic.grant_for(old)}), (ic.DENIED,0,0))
+        self.assertEqual(self.call(grants={"4800": ic.grant_for(old)}), (ic.DENIED,0,0))
 
     def test_denied_execute_has_no_effect(self):
         marker = str(Path(self.tmp.name) / "marker")
@@ -72,13 +78,13 @@ class RuntimeTests(unittest.TestCase):
 
     def test_reserved_label(self):
         with self.assertRaises(ValueError):
-            ic.registry([ROOT / "providers/demo.json"], reserved=[15800])
+            ic.registry([ROOT / "providers/demo.json"], reserved=[4800])
 
     def test_policy_file(self):
         p=Path(self.tmp.name)/"policy.json"
-        p.write_text(json.dumps({"version":1,"grants":{"15800":ic.grant_for(self.f)}}))
-        self.assertEqual(ic.policy(p)["15800"], ic.grant_for(self.f))
-        p.write_text('{"version":1,"grants":{"15800":{},"15800":{}}}')
+        p.write_text(json.dumps({"version":1,"grants":{"4800":ic.grant_for(self.f)}}))
+        self.assertEqual(ic.policy(p)["4800"], ic.grant_for(self.f))
+        p.write_text('{"version":1,"grants":{"4800":{},"4800":{}}}')
         with self.assertRaises(ValueError):
             ic.policy(p)
 
@@ -86,7 +92,7 @@ class RuntimeTests(unittest.TestCase):
         from jsonschema import Draft202012Validator
         for name, sample in [
             ("provider", json.loads((ROOT/"providers/demo.json").read_text())),
-            ("policy", {"version":1,"grants":{"15800":ic.grant_for(self.f)}})
+            ("policy", {"version":1,"grants":{"4800":ic.grant_for(self.f)}})
         ]:
             schema=json.loads((ROOT/"schemas"/(name+".schema.json")).read_text())
             Draft202012Validator.check_schema(schema)

@@ -19,7 +19,7 @@ MAX_BYTES = 262144
 MAX_PAGES = 16
 MAX_TOOLS = 512
 MAX_MESSAGES = 128
-TOOL_MIN, TOOL_MAX = 16000, 16079
+TOOL_MIN, TOOL_MAX = ic.MCP_TOOL_RANGE
 DIALECT = "https://json-schema.org/draft/2020-12/schema"
 
 class ProtocolError(ValueError):
@@ -449,6 +449,7 @@ def lock(endpoint, selection, previous=None):
     if previous is not None:
         check(previous["provider"] == "mcp","not an MCP lock")
         for f in previous["functions"]:
+            ic.validate_function(f, "mcp")
             t = f["transport"]
             if t["type"] in ("mcp-stdio","mcp-http"):
                 check(t["endpoint"] == endpoint,"locked endpoint changed")

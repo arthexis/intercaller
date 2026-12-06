@@ -21,7 +21,7 @@ class ManifestTests(unittest.TestCase):
     def test_deterministic(self):
         f = self.check(self.data)
         self.assertEqual(intercaller.generate(f), intercaller.generate(intercaller.registry([DEMO])))
-        self.assertIn("ick_linelabel(15800);", intercaller.generate(f))
+        self.assertIn("ick_linelabel(4800);", intercaller.generate(f))
 
     def test_invalid(self):
         for key, value in [("label", 1000), ("label", 5000), ("label", True), ("permission", "execute"),
@@ -33,6 +33,22 @@ class ManifestTests(unittest.TestCase):
                 obj["functions"][0][key] = value
                 with self.assertRaises(ValueError):
                     self.check(obj)
+
+    def test_namespace_and_legacy_rejection(self):
+        low, high = intercaller.EXTENSION_RANGE
+        allocated = set()
+        for start, end in intercaller.RANGES.values():
+            self.assertTrue(low <= start <= end <= high)
+            labels = set(range(start, end + 1))
+            self.assertFalse(allocated & labels)
+            allocated |= labels
+        self.assertEqual(intercaller.MCP_TOOL_RANGE, (4900, 4979))
+        self.assertEqual(intercaller.MCP_RESOURCE_RANGE, (4980, 4999))
+        for legacy in (15800, 4500, 4999):
+            obj = copy.deepcopy(self.data)
+            obj["functions"][0]["label"] = legacy
+            with self.assertRaises(ValueError):
+                self.check(obj)
 
     def test_duplicate_labels(self):
         obj = copy.deepcopy(self.data)

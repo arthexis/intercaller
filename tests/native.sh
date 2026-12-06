@@ -12,7 +12,7 @@ sys.path.insert(0,sys.argv[1])
 import intercaller as ic
 data=json.loads((Path(sys.argv[1])/"providers/demo.json").read_text())
 f=copy.deepcopy(data["functions"][0])
-f.update(name="cli_echo",label=15801,transport={"type":"cli","argv":["/usr/bin/printf","%s\\n","{value}"],"timeout_ms":1000})
+f.update(name="cli_echo",label=4801,transport={"type":"cli","argv":["/usr/bin/printf","%s\\n","{value}"],"timeout_ms":1000})
 data["functions"].append(f)
 Path("manifest.json").write_text(json.dumps(data))
 grants={str(f["label"]):ic.grant_for(f) for f in ic.registry(["manifest.json"])}
@@ -20,7 +20,7 @@ Path("policy.json").write_text(json.dumps({"version":1,"grants":grants}))
 Path("deny.json").write_text(json.dumps({"version":1,"grants":{}}))
 PY
 python3 "$root/intercaller.py" generate manifest.json --policy policy.json -o bindings.c
-sed 's/(15800)/(15801)/' identity.i > cli.i
+sed 's/(4800)/(4801)/' identity.i > cli.i
 for name in identity invalid cli; do
     ick -b -e "$name.i" bindings.c
     "./$name" +wimpmode > "$name.out"
@@ -72,9 +72,9 @@ for f in lcd["functions"]:
 Path("lcd.json").write_text(json.dumps(lcd))
 wide=json.loads((root/"providers/demo.json").read_text())
 f=wide["functions"][0]
-f.update(name="identity32",label=15802,argument={"register":":1","min":0,"max":4294967295},result=":8")
+f.update(name="identity32",label=4802,argument={"register":":1","min":0,"max":4294967295},result=":8")
 cli=copy.deepcopy(f)
-cli.update(name="cli32",label=15803,transport={"type":"cli","argv":["/usr/bin/printf","%s\\n","{value}"],"timeout_ms":1000})
+cli.update(name="cli32",label=4803,transport={"type":"cli","argv":["/usr/bin/printf","%s\\n","{value}"],"timeout_ms":1000})
 wide["functions"].append(cli)
 Path("wide.json").write_text(json.dumps(wide))
 for name in ("lcd","wide"):
@@ -82,8 +82,8 @@ for name in ("lcd","wide"):
     Path(name+"-policy.json").write_text(json.dumps({"version":1,"grants":grants}))
 PY
 python3 "$root/intercaller.py" generate lcd.json --policy lcd-policy.json -o lcd-bindings.c
-for label in 15001 15002 15003; do
-    sed -e 's/(15800)/('"$label"')/' -e 's/#42/#1/' identity.i > "lcd-$label.i"
+for label in 4001 4002 4003; do
+    sed -e 's/(4800)/('"$label"')/' -e 's/#42/#1/' identity.i > "lcd-$label.i"
     ick -b -e "lcd-$label.i" lcd-bindings.c
     "./lcd-$label" +wimpmode > "lcd-$label.out"
     printf '1\n0\n0\n' > lcd.expected
@@ -101,11 +101,11 @@ assert calls[2][:3]==["sound","play","--sequence"], calls
 assert json.loads(calls[2][3])=={"format":"gway-piano-v1","notes":[[440,.12,.03],[660,.12,0]]}
 PY
 cp deny.json lcd-policy.json
-./lcd-15001 +wimpmode > lcd-denied.out
+./lcd-4001 +wimpmode > lcd-denied.out
 diff -u denied.expected lcd-denied.out
 test "$(wc -l < calls.jsonl)" -eq 3
 python3 "$root/intercaller.py" generate wide.json --policy wide-policy.json -o wide-bindings.c
-for label in 15802 15803; do
+for label in 4802 4803; do
     cat > "wide-$label.i" <<EOF
 DO :1 <- #65535\$#65535
 DO :8 <- #0
@@ -140,29 +140,29 @@ grants={str(f["label"]):ic.grant_for(f) for f in ic.registry(["agentops.json"])}
 Path("agentops-policy.json").write_text(json.dumps({"version":1,"grants":grants}))
 PY
 python3 "$root/intercaller.py" generate agentops.json --policy agentops-policy.json -o agentops-bindings.c
-for label in 15100 15101 15102 15103 15104 15105; do
-    case "$label" in 15100|15101|15102|15103) arg=0;; *) arg=1;; esac
-    sed -e 's/(15800)/('"$label"')/' -e 's/#42/#'"$arg"'/' identity.i > "agent-$label.i"
+for label in 4100 4101 4102 4103 4104 4105; do
+    case "$label" in 4100|4101|4102|4103) arg=0;; *) arg=1;; esac
+    sed -e 's/(4800)/('"$label"')/' -e 's/#42/#'"$arg"'/' identity.i > "agent-$label.i"
     ick -b -e "agent-$label.i" agentops-bindings.c
     "./agent-$label" +wimpmode > "agent-$label.out"
-    case "$label" in 15100|15101) result=1;; 15102) result=3;; *) result=2;; esac
+    case "$label" in 4100|4101) result=1;; 4102) result=3;; *) result=2;; esac
     printf '%s\n0\n0\n' "$result" > agent.expected
     diff -u agent.expected "agent-$label.out"
 done
 printf 'failed\n' > agent-mode
-./agent-15104 +wimpmode > agent-failed.out
+./agent-4104 +wimpmode > agent-failed.out
 printf '3\n0\n0\n' > agent.expected
 diff -u agent.expected agent-failed.out
 printf 'cancelled\n' > agent-mode
-./agent-15105 +wimpmode > agent-cancelled.out
+./agent-4105 +wimpmode > agent-cancelled.out
 printf '4\n0\n0\n' > agent.expected
 diff -u agent.expected agent-cancelled.out
 printf 'timeout\n' > agent-mode
-./agent-15105 +wimpmode > agent-timeout.out
+./agent-4105 +wimpmode > agent-timeout.out
 printf '0\n4\n0\n' > agent.expected
 diff -u agent.expected agent-timeout.out
 cp deny.json agentops-policy.json
-./agent-15104 +wimpmode > agent-denied.out
+./agent-4104 +wimpmode > agent-denied.out
 diff -u denied.expected agent-denied.out
 python3 - <<'PY'
 import json
@@ -189,7 +189,7 @@ for f in a["functions"]:
 Path("session.json").write_text(json.dumps(a))
 grants={str(f["label"]):ic.grant_for(f) for f in ic.registry(["session.json"])}
 Path("session-policy.json").write_text(json.dumps({"version":1,"grants":grants}))
-del grants["15114"]
+del grants["4114"]
 Path("session-no-cancel.json").write_text(json.dumps({"version":1,"grants":grants}))
 PY
 python3 "$root/intercaller.py" generate session.json --policy session-policy.json -o session-bindings.c
@@ -199,20 +199,20 @@ DO :8 <- #0
 PLEASE DO .9 <- #99
 DO .10 <- #99
 DO :2 <- #0
-DO (15110) NEXT
+DO (4110) NEXT
 PLEASE READ OUT .9 + .10
 DO :2 <- :8
-DO (15110) NEXT
+DO (4110) NEXT
 DO :1 <- :2
-PLEASE DO (15112) NEXT
+PLEASE DO (4112) NEXT
 DO READ OUT :8 + .9
-DO (15114) NEXT
+DO (4114) NEXT
 DO READ OUT :8 + .9
-PLEASE DO (15113) NEXT
+PLEASE DO (4113) NEXT
 DO READ OUT :8 + .9
-DO (15115) NEXT
+DO (4115) NEXT
 DO READ OUT :8 + .9
-PLEASE DO (15112) NEXT
+PLEASE DO (4112) NEXT
 DO READ OUT :8 + .9
 DO GIVE UP
 EOF
@@ -234,9 +234,9 @@ DO :1 <- #1
 DO :8 <- #0
 PLEASE DO .9 <- #99
 DO .10 <- #99
-DO (15111) NEXT
+DO (4111) NEXT
 DO :1 <- :8
-PLEASE DO (15114) NEXT
+PLEASE DO (4114) NEXT
 DO READ OUT :8 + .9
 DO GIVE UP
 EOF
@@ -266,7 +266,7 @@ root=Path(sys.argv[1])
 endpoint={"argv":["/usr/bin/python3",str(root/"tests/fixtures/mcp_server.py"),str(Path("mcp-fixture").resolve())],"timeout_ms":3000}
 m=lock(endpoint,{"alpha":{"permission":"read","presets":{"1":{"value":41}}}})
 base={"argument":{"register":":1","min":1,"max":4294967295},"result":":8","permission":"read"}
-m["functions"] += [dict(base,name="project",label=16080,transport={"type":"mcp-resource","operation":"uint32","endpoint_sha256":ic.fingerprint(endpoint),"pointer":"/structuredContent/value"}),dict(base,name="release",label=16081,transport={"type":"mcp-resource","operation":"release"})]
+m["functions"] += [dict(base,name="project",label=4980,transport={"type":"mcp-resource","operation":"uint32","endpoint_sha256":ic.fingerprint(endpoint),"pointer":"/structuredContent/value"}),dict(base,name="release",label=4981,transport={"type":"mcp-resource","operation":"release"})]
 Path("mcp.json").write_text(ic.canonical(m))
 grants={str(f["label"]):ic.grant_for(f) for f in ic.registry(["mcp.json"])}
 Path("mcp-policy.json").write_text(ic.canonical({"version":1,"grants":grants}))
@@ -278,15 +278,15 @@ DO :8 <- #0
 PLEASE DO .9 <- #99
 DO .10 <- #99
 DO :2 <- #0
-DO (16000) NEXT
+DO (4900) NEXT
 PLEASE READ OUT .9 + .10
 DO :2 <- :8
 DO :1 <- :2
-PLEASE DO (16080) NEXT
+PLEASE DO (4980) NEXT
 DO READ OUT :8 + .9
-DO (16081) NEXT
+DO (4981) NEXT
 DO READ OUT :8 + .9
-PLEASE DO (16080) NEXT
+PLEASE DO (4980) NEXT
 DO READ OUT :8 + .9
 DO GIVE UP
 EOF
@@ -324,3 +324,5 @@ PY
 /usr/bin/python3 "$root/tests/native_http.py"
 
 /usr/bin/python3 "$root/tests/native_federation.py"
+
+sh "$root/tests/native_labels.sh"
