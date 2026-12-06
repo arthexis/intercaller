@@ -324,3 +324,5 @@ PY
 /usr/bin/python3 "$root/tests/native_http.py"
 
 /usr/bin/python3 "$root/tests/native_federation.py"
+
+sh "$root/tests/native_labels.sh"
