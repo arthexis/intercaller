@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "grants": {
+    "4800": {
+      "sha256": "523c9d4b30ce74afe06fd46312dcbcbeebb71364e868138aaa47e6c32a2dea2f",
+      "permission": "read"
+    }
+  }
+}
