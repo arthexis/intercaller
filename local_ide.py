@@ -160,8 +160,9 @@ def prepare_synthetic(path, cancel, prefix):
         raise ValueError("Synthetic policy mismatch")
     for name in ("intercaller.py", "native_bridge.h"):
         shutil.copyfile(ROOT / name, path / name)
-    shutil.copyfile(manifest, path / "identity.json")
-    shutil.copyfile(policy, path / "policy.json")
+    (path / "identity.json").write_text(ic.canonical({"version": 1, "provider": "demo",
+        "functions": [{k: v for k, v in f.items() if k != "provider"}]}), encoding="utf-8")
+    (path / "policy.json").write_text(ic.canonical({"version": 1, "grants": {str(f["label"]): ic.grant_for(f)}}), encoding="utf-8")
     return bounded(prefix + ["/usr/bin/python3", "-I", "-B", "/work/intercaller.py",
                              "generate", "/work/identity.json", "--policy", "/work/policy.json",
                              "-o", "/work/bindings.c"], cancel, 3)
@@ -267,7 +268,7 @@ function clearPending(){
 }
 function edited(){
  revision++;editAt=performance.now();
- el("status").textContent="Edited";
+ el("status").textContent="Edited";delete el("status").dataset.feedbackMs;delete el("status").dataset.firstOutputMs;
  for(const field of ["diagnostics","stdout","stderr"])el(field).textContent="";
  clearPending();
  if(active && active.mode==="compile")post("/stop",{id:active.id}).catch(()=>{});
@@ -292,7 +293,7 @@ async function start(mode, automatic=false){
  if(!automatic)clearPending();
  const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,"0")).join("");
  const rev=revision, started=performance.now();active={id,mode};el("run").disabled=true;el("compile").disabled=true;el("stop").disabled=false;
- el("status").textContent="Compiling…";
+ el("status").textContent="Compiling…";delete el("status").dataset.feedbackMs;delete el("status").dataset.firstOutputMs;
  for(const field of ["diagnostics","stdout","stderr"])el(field).textContent="";
  try {
    const r=await post("/job",{id,mode,source:el("source").value,stdin:el("stdin").value,profile:el("profile").value});
