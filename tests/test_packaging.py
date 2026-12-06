@@ -27,6 +27,7 @@ class BundleTests(unittest.TestCase):
         self.assertNotIn("policy.json",contents)
         self.assertNotIn("tests/native.sh",contents)
         self.assertIn("native_bridge.h",contents)
+        self.assertIn("native_session.h",contents)
         with self.assertRaises(FileExistsError):bundle.build(ROOT,other)
 
     def test_external_digest_and_archive_members(self):

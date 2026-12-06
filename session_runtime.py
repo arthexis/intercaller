@@ -96,21 +96,27 @@ class Session:
         self.submissions = {}
         self.task_ids = set()
         self.closed = False
-        from mcp_stdio import EndpointPool
-        self.mcp_pool=EndpointPool()
+        self.mcp_pool = None  # Load MCP dependencies only when needed.
 
     def close(self):
         self.closed = True
-        self.mcp_pool.close()
+        if self.mcp_pool is not None:
+            self.mcp_pool.close()
         self.table.entries.clear()
 
-    def call(self, descriptor, value):
+    def call(self, descriptor, value, persistent=False):
         if self.closed:
             return ic.UNAVAILABLE,0,0
         try:
             f = self.functions.get(descriptor["label"])
             ic.require(f is not None and f == descriptor, "descriptor not in launcher registry")
-            ic.require(f["transport"]["type"] in ("agentops-session","mcp-stdio","mcp-http","mcp-resource"), "not a session function")
+            if f["transport"]["type"] not in ("agentops-session","mcp-stdio","mcp-http","mcp-resource"):
+                ic.require(persistent, "not a session function")
+                try:
+                    grants = ic.policy(self.policy_path)
+                except (OSError, ValueError, TypeError):
+                    return ic.DENIED,0,0
+                return ic.dispatch(f, value, grants)
             grants = ic.policy(self.policy_path)
             if grants.get(str(f["label"])) != ic.grant_for(f):
                 return ic.DENIED,0,0
@@ -118,7 +124,9 @@ class Session:
             ic.require(type(value) is int and arg["min"] <= value <= arg["max"], "invalid input")
             t = f["transport"]
             if t["type"] in ("mcp-stdio","mcp-http"):
-                from mcp_stdio import invoke
+                from mcp_stdio import EndpointPool, invoke
+                if self.mcp_pool is None:
+                    self.mcp_pool = EndpointPool()
                 return invoke(t,value,self.table,self.mcp_pool)
             if t["type"] == "mcp-resource":
                 from mcp_stdio import helper
@@ -224,8 +232,9 @@ def client_call(descriptor,value):
         pass
     return ic.UNAVAILABLE,0,0
 
-def launch(functions, policy_path, argv):
+def launch(functions, policy_path, argv, persistent=False):
     """A socketpair is inherited only by this execution. No public listener."""
+    policy_path = Path(policy_path).resolve()
     session = Session(functions,policy_path)
     parent, child = socket.socketpair(socket.AF_UNIX,socket.SOCK_SEQPACKET)
     proc = None
@@ -246,10 +255,14 @@ def launch(functions, policy_path, argv):
             try:
                 ic.require(len(raw) <= MAX_PACKET,"oversized request")
                 request = ic.parse(raw)
-                ic.exact(request,("descriptor","value","nonce"))
+                direct = type(request) is dict and "policy" in request
+                ic.exact(request,("descriptor","value","nonce","policy") if direct else ("descriptor","value","nonce"))
                 nonce = request["nonce"]
                 ic.require(type(nonce) is str and re.fullmatch(r"[0-9a-f]{32}",nonce), "invalid nonce")
-                result = session.call(request["descriptor"],request["value"])
+                if direct and (not persistent or request["policy"] != str(policy_path)):
+                    result = ic.DENIED,0,0
+                else:
+                    result = session.call(request["descriptor"],request["value"], persistent=direct)
             except (ValueError,TypeError,KeyError,RecursionError):
                 result = ic.INVALID,0,0
             try:
@@ -272,6 +285,7 @@ def launch(functions, policy_path, argv):
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--policy",required=True,type=Path)
+    parser.add_argument("--persistent", action="store_true", help="allow native session calls")
     parser.add_argument("--manifest",required=True,action="append",type=Path)
     parser.add_argument("argv",nargs=argparse.REMAINDER)
     args=parser.parse_args()
@@ -280,7 +294,7 @@ def main():
         parser.error("program required after --")
     try:
         ic.policy(args.policy)
-        return launch(ic.registry(args.manifest),args.policy.resolve(),argv)
+        return launch(ic.registry(args.manifest),args.policy.resolve(),argv,persistent=args.persistent)
     except (OSError,ValueError) as error:
         parser.exit(2,f"intercaller session: {error}\n")
 

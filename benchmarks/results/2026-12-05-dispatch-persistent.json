@@ -1,0 +1,161 @@
+{
+  "schema": 3,
+  "optimizations": false,
+  "mode": "full",
+  "repeats": 3,
+  "platform": "Linux-6.12.109+rpt-rpi-v8-aarch64-with-glibc2.36",
+  "machine": "aarch64",
+  "cpu_count": 4,
+  "load_average": [
+    3.54150390625,
+    3.955078125,
+    3.38232421875
+  ],
+  "cpu_model": "Cortex-A72",
+  "python": "3.11.2 (main, Oct  7 2026, 12:35:07) [GCC 12.2.0]",
+  "cc": "aarch64-linux-gnu-gcc-12 (Debian 12.2.0-14+deb12u1) 12.2.0",
+  "ick_sha256": "027b52b93cd4f806a3e335ce47bc4a45dc3d481a8f61d2b67ec92766ca824e05",
+  "revision": "ccfa574daceafe6089694b533092efd519e67c0e",
+  "results": [
+    {
+      "case": "dispatch",
+      "implementation": "c",
+      "size": 20,
+      "output_sha256": "1a1e45f77000fa52529355787cfe19e8a87ebd8650362523e5618c652f6c683c",
+      "output_lines": 3,
+      "compile_ns": 540888092,
+      "executable_bytes": 70840,
+      "samples": [
+        {
+          "wall_ns": 10410553,
+          "max_rss_kib": 1176,
+          "cpu_seconds": 0.00218
+        },
+        {
+          "wall_ns": 7352043,
+          "max_rss_kib": 1184,
+          "cpu_seconds": 0.001939
+        },
+        {
+          "wall_ns": 1487968,
+          "max_rss_kib": 1184,
+          "cpu_seconds": 0.001319
+        }
+      ],
+      "median_wall_ns": 7352043,
+      "median_max_rss_kib": 1184
+    },
+    {
+      "case": "dispatch",
+      "implementation": "cpython",
+      "size": 20,
+      "output_sha256": "1a1e45f77000fa52529355787cfe19e8a87ebd8650362523e5618c652f6c683c",
+      "output_lines": 3,
+      "compile_ns": null,
+      "executable_bytes": null,
+      "samples": [
+        {
+          "wall_ns": 98163215,
+          "max_rss_kib": 8620,
+          "cpu_seconds": 0.092601
+        },
+        {
+          "wall_ns": 69800879,
+          "max_rss_kib": 8684,
+          "cpu_seconds": 0.066913
+        },
+        {
+          "wall_ns": 64427806,
+          "max_rss_kib": 8684,
+          "cpu_seconds": 0.064148
+        }
+      ],
+      "median_wall_ns": 69800879,
+      "median_max_rss_kib": 8684
+    },
+    {
+      "case": "dispatch",
+      "implementation": "stock-ick",
+      "size": 20,
+      "output_sha256": "1a1e45f77000fa52529355787cfe19e8a87ebd8650362523e5618c652f6c683c",
+      "output_lines": 3,
+      "compile_ns": 4771132135,
+      "executable_bytes": 79808,
+      "samples": [
+        {
+          "wall_ns": 2534916,
+          "max_rss_kib": 1364,
+          "cpu_seconds": 0.002295
+        },
+        {
+          "wall_ns": 1842988,
+          "max_rss_kib": 1348,
+          "cpu_seconds": 0.001676
+        },
+        {
+          "wall_ns": 3920939,
+          "max_rss_kib": 1348,
+          "cpu_seconds": 0.002581
+        }
+      ],
+      "median_wall_ns": 2534916,
+      "median_max_rss_kib": 1348
+    },
+    {
+      "case": "dispatch",
+      "implementation": "intercaller",
+      "size": 20,
+      "output_sha256": "1a1e45f77000fa52529355787cfe19e8a87ebd8650362523e5618c652f6c683c",
+      "output_lines": 3,
+      "compile_ns": 6837875566,
+      "executable_bytes": 147928,
+      "samples": [
+        {
+          "wall_ns": 4441588830,
+          "max_rss_kib": 16452,
+          "cpu_seconds": 3.904368
+        },
+        {
+          "wall_ns": 4430950514,
+          "max_rss_kib": 16444,
+          "cpu_seconds": 3.805737
+        },
+        {
+          "wall_ns": 4368498360,
+          "max_rss_kib": 16456,
+          "cpu_seconds": 3.834098
+        }
+      ],
+      "median_wall_ns": 4430950514,
+      "median_max_rss_kib": 16452
+    },
+    {
+      "case": "dispatch",
+      "implementation": "intercaller-persistent",
+      "size": 20,
+      "output_sha256": "1a1e45f77000fa52529355787cfe19e8a87ebd8650362523e5618c652f6c683c",
+      "output_lines": 3,
+      "compile_ns": 4107288445,
+      "executable_bytes": 148008,
+      "samples": [
+        {
+          "wall_ns": 223379037,
+          "max_rss_kib": 16688,
+          "cpu_seconds": 0.215317
+        },
+        {
+          "wall_ns": 478245456,
+          "max_rss_kib": 16784,
+          "cpu_seconds": 0.356125
+        },
+        {
+          "wall_ns": 223726149,
+          "max_rss_kib": 16848,
+          "cpu_seconds": 0.22281
+        }
+      ],
+      "median_wall_ns": 223726149,
+      "median_max_rss_kib": 16784
+    }
+  ]
+}

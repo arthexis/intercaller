@@ -79,6 +79,11 @@ DO GIVE UP
     run(["ick","-b","-e","demo.i","bindings.c"],cwd=base)
     output=run([bin/"intercaller-session","--manifest","lock.json","--policy","policy.json","--","./demo","+wimpmode"],cwd=base)
     assert output=="42\n0\n",repr(output)
+    run([bin/"intercaller","generate","lock.json","--policy","policy.json","--persistent","-o","direct-bindings.c"],cwd=base)
+    (base/"direct.i").write_bytes((base/"demo.i").read_bytes())
+    run(["ick","-b","-e","direct.i","direct-bindings.c"],cwd=base)
+    output=run([bin/"intercaller-session","--persistent","--manifest","lock.json","--policy","policy.json","--","./direct","+wimpmode"],cwd=base)
+    assert output=="42\n0\n",repr(output)
     assert re.search(r"changed=0\b",play()),"installed runtime modified release"
     # Build a second reviewed package with only documentation differing.
     src=base/"source";shutil.copytree(ROOT,src,ignore=shutil.ignore_patterns(".git","__pycache__"))

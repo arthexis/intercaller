@@ -56,3 +56,15 @@ Report JSON contains raw samples, output digests, compiler hash, platform
 and revision. Use a quiet dedicated node for serious performance claims.
 
 Initial measurements: [Cortex-A72 report](results/README.md).
+
+## Optimization comparison
+
+Pass `--optimizations` to add stock `-O`, `-f`, and `-Of` builds of
+the same source. These are C-INTERCAL expression/control-flow optimizers,
+not GCC flags. All outputs must match the same oracle. The flag matrix is
+covered by bounded CI smoke tests. This does not imply compatibility for
+every INTERCAL program (e.g. reverse assignment with `-v` or extensions
+using `-e` have flag restrictions). Extension builds keep `-b -e`.
+The dispatch case additionally runs a persistent native session binding;
+timings include launcher startup and policy validation, and use the same
+mock descriptor and output as the legacy bridge.

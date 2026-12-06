@@ -30,6 +30,27 @@ printf '0\n1\n0\n' > invalid.expected
 diff -u identity.expected identity.out
 diff -u invalid.expected invalid.out
 diff -u identity.expected cli.out
+# Direct bridge is opt-in, requires the same policy, and never falls back.
+python3 "$root/intercaller.py" generate manifest.json --policy policy.json --persistent -o direct-bindings.c
+cp identity.i direct.i
+ick -b -e direct.i direct-bindings.c
+test -x direct
+python3 "$root/session_runtime.py" --persistent --manifest manifest.json --policy policy.json -- ./direct +wimpmode > direct.out
+diff -u identity.expected direct.out
+./direct +wimpmode > direct-unavailable.out
+printf '0\n3\n0\n' > direct-unavailable.expected
+diff -u direct-unavailable.expected direct-unavailable.out
+python3 "$root/session_runtime.py" --manifest manifest.json --policy policy.json -- ./direct +wimpmode > direct-disabled.out
+printf '0\n2\n0\n' > direct-denied.expected
+diff -u direct-denied.expected direct-disabled.out
+cp policy.json alternate-policy.json
+python3 "$root/session_runtime.py" --persistent --manifest manifest.json --policy alternate-policy.json -- ./direct +wimpmode > direct-wrong.out
+diff -u direct-denied.expected direct-wrong.out
+cp policy.json restore-policy.json
+cp deny.json policy.json
+python3 "$root/session_runtime.py" --persistent --manifest manifest.json --policy policy.json -- ./direct +wimpmode > direct-revoked.out
+diff -u direct-denied.expected direct-revoked.out
+mv restore-policy.json policy.json
 cp deny.json policy.json
 ./cli +wimpmode > denied.out
 printf '0\n2\n0\n' > denied.expected
@@ -280,6 +301,11 @@ calls=[json.loads(x) for x in Path("mcp-fixture/calls.jsonl").read_text().splitl
 assert len([c for c in calls if c.get("method")=="tools/list"])==4,calls
 assert [c["params"] for c in calls if c.get("method")=="tools/call"]==[{"name":"alpha","arguments":{"value":41}}],calls
 PY
+/usr/bin/python3 "$root/intercaller.py" generate mcp.json --policy mcp-policy.json --persistent -o mcp-direct-bindings.c
+cp mcp-demo.i mcp-direct.i
+ick -b -e mcp-direct.i mcp-direct-bindings.c
+/usr/bin/python3 "$root/session_runtime.py" --persistent --manifest mcp.json --policy mcp-policy.json -- ./mcp-direct +wimpmode > mcp-direct.out
+diff -u mcp.expected mcp-direct.out
 printf 'drift\n' > mcp-fixture/mode
 /usr/bin/python3 "$root/session_runtime.py" --manifest mcp.json --policy mcp-policy.json -- ./mcp-demo +wimpmode > mcp-drift.out
 printf '5\n3\n0\n1\n0\n1\n0\n1\n' > mcp-drift.expected
@@ -292,7 +318,7 @@ diff -u mcp-denied.expected mcp-denied.out
 import json
 from pathlib import Path
 calls=[json.loads(x) for x in Path("mcp-fixture/calls.jsonl").read_text().splitlines()]
-assert len([c for c in calls if c.get("method")=="tools/call"])==1,calls
+assert len([c for c in calls if c.get("method")=="tools/call"])==2,calls
 PY
 
 /usr/bin/python3 "$root/tests/native_http.py"

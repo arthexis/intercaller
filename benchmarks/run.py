@@ -65,6 +65,7 @@ def compile_command(cmd, cwd):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--smoke", action="store_true")
+    p.add_argument("--optimizations", action="store_true", help="include stock -O, -f and -Of builds")
     p.add_argument("--repeats", type=int)
     p.add_argument("--output", type=Path, required=True)
     p.add_argument("--ick", default="ick")
@@ -77,7 +78,7 @@ def main():
     ick, cc = (str(Path(shutil.which(x) or x).resolve()) for x in (args.ick, args.cc))
     sizes = SMOKE if args.smoke else FULL
     cases = args.case or list(sizes)
-    report = {"schema": 2, "mode": "smoke" if args.smoke else "full",
+    report = {"schema": 3, "optimizations": args.optimizations, "mode": "smoke" if args.smoke else "full",
               "repeats": repeats, "platform": platform.platform(), "machine": platform.machine(),
               "cpu_count": os.cpu_count(), "load_average": os.getloadavg(),
               "cpu_model": subprocess.check_output(["lscpu"], text=True).split("Model name:")[-1].splitlines()[0].strip(),
@@ -102,6 +103,13 @@ def main():
                 ("cpython", [sys.executable, str(ROOT/"benchmarks/baseline.py"), case, str(n)], None, None),
                 ("stock-ick", [str(i.with_suffix("")), "+wimpmode"], build, i.with_suffix("").stat().st_size),
             ]
+            if args.optimizations:
+                for flag in ("-O", "-f", "-Of"):
+                    opt = d / (case + flag + ".i")
+                    opt.write_text(source(case, n))
+                    opt_build = compile_command([ick, "-b", flag, opt.name], d)
+                    exe = opt.with_suffix("")
+                    commands.append(("stock-ick"+flag, [str(exe), "+wimpmode"], opt_build, exe.stat().st_size))
             if case == "dispatch":
                 sys.path.insert(0, str(ROOT))
                 import intercaller as ic
@@ -114,6 +122,15 @@ def main():
                 ext.write_text(source(case, n, extension=True))
                 ext_build = compile_command([ick, "-b", "-e", ext.name, binding.name], d)
                 commands.append(("intercaller", [str(ext.with_suffix("")), "+wimpmode"], ext_build, ext.with_suffix("").stat().st_size))
+                direct = d/"direct.i"
+                direct.write_text(source(case, n, extension=True))
+                direct_binding = d/"direct-bindings.c"
+                direct_binding.write_text(ic.generate(functions, policy, persistent=True))
+                direct_build = compile_command([ick, "-b", "-e", direct.name, direct_binding.name], d)
+                exe = direct.with_suffix("")
+                commands.append(("intercaller-persistent", [sys.executable, str(ROOT/"session_runtime.py"),
+                    "--persistent", "--manifest", str(ROOT/"providers/demo.json"),
+                    "--policy", str(policy), "--", str(exe), "+wimpmode"], direct_build, exe.stat().st_size))
             samples = {name: [] for name, *_ in commands}
             # Rotate starting implementation to limit fixed ordering effects.
             for r in range(repeats):

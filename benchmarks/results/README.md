@@ -45,3 +45,41 @@ These results are descriptive measurements on a busy node, not performance
 targets or a controlled CPU-isolated experiment. See the parent README for
 the workloads, limitations and reproduction instructions. No live services
 were used.
+
+## Native persistent dispatch and stock optimization — 2026-12-05
+
+Same shared Cortex-A72 host and toolchain, three repetitions per workload.
+These are contemporaneous comparisons; the intermediate bridge revision
+and the final lazy-initialization revision are separate runs under different
+host load. All output checks passed.
+
+| 20 mock calls | Original subprocess bridge | Persistent session |
+|---|---:|---:|
+| Initial native bridge | 5180.531 ms | 664.783 ms |
+| With lazy MCP initialization | 4430.951 ms | 223.726 ms |
+
+Final persistent dispatch is 19.8x faster (94.95% less elapsed time) than
+the legacy bridge measured in the same run. This includes one Python
+launcher startup and live policy checks; it is not a measurement of
+steady-state individual RPC latency. The final peak RSS was 16784 KiB
+versus 16452 KiB for the subprocess bridge (not summed concurrent memory).
+It does not claim that the extension bridge is faster than direct Python
+function calls. Provider-specific subprocesses, network and other costs
+are outside this synthetic mock test.
+
+| Full workload | CPython | Stock -b | -b -O | -b -f | -b -Of |
+|---|---:|---:|---:|---:|---:|
+| Arithmetic, ms | 111.042 | 178.138 | 70.342 | 150.800 | 45.547 |
+| Sieve, ms | 141.546 | 692.557 | 403.730 | 586.655 | 229.728 |
+
+Combined optimizations yield 3.91x speedup over default INTERCAL for
+arithmetic (2.44x faster than CPython), and 3.01x for the sieve (still
+1.62x slower than CPython). All 6542 prime outputs were verified.
+Full-sized optimization measurements cover arithmetic and sieve; CI
+covers the entire seven-workload matrix at smoke sizes, including aliases.
+No upstream compiler modifications, service changes or real provider calls.
+
+Raw reports:
+- [Initial dispatch](2026-12-05-dispatch-initial.json)
+- [Final dispatch](2026-12-05-dispatch-persistent.json)
+- [Optimizer matrix](2026-12-05-optimizer-matrix.json)

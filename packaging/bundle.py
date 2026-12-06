@@ -21,14 +21,14 @@ import zipfile
 PYTHON = "/usr/bin/python3"
 FILES = (
     "intercaller.py", "session_runtime.py", "mcp_stdio.py", "mcp_http.py",
-    "credential_store.py", "native_bridge.h", "README.md",
+    "credential_store.py", "native_bridge.h", "native_session.h", "README.md",
     "schemas/provider.schema.json", "schemas/policy.schema.json",
     "providers/demo.json", "providers/lcd-sound.json", "providers/agentops.json",
     "examples/identity.i", "examples/invalid.i", "examples/agentops-task-presets.json",
     "examples/agentops-session.json", "examples/watchtower/endpoint.json",
     "examples/watchtower/read-selection.json", "docs/design.md",
     "docs/session-resources.md", "docs/mcp-stdio.md", "docs/mcp-http.md",
-    "docs/watchtower-acceptance.md", "docs/install.md",
+    "docs/watchtower-acceptance.md", "docs/install.md", "docs/persistent-dispatch.md",
 )
 COMMANDS = {"intercaller":"intercaller.py", "intercaller-session":"session_runtime.py",
             "intercaller-mcp-lock":"mcp_stdio.py", "intercaller-credential":"credential_store.py"}
