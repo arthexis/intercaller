@@ -5,14 +5,14 @@ that can coexist, represented as alternating literal text and operand kinds.
 """
 import re
 
-OPERANDS = frozenset({'scalar', 'array', 'expression'})
+OPERANDS = frozenset({'scalar', 'array-element', 'array-variable', 'expression'})
 
 
 def signature(parts):
     """Return a whitespace-insensitive signature for a declared template.
 
     Operand kinds are tuples such as ('scalar',); literal fragments are strings.
-    CREATE matches scalar, array-element and other-expression operands separately.
+    CREATE matches scalar, array-element, whole-array and other-expression operands separately.
     """
     if not isinstance(parts, (list, tuple)) or not parts:
         raise ValueError('empty template')

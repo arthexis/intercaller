@@ -14,14 +14,15 @@ class TemplateTests(unittest.TestCase):
                          signature(['ADD RESS', ('scalar',)]))
         check_collisions([('scalar', ['ADDRESS', ('scalar',)]),
                           ('expression', ['ADDRESS', ('expression',)]),
-                          ('array', ['ADDRESS', ('array',)])])
+                          ('element', ['ADDRESS', ('array-element',)]),
+                          ('whole-array', ['ADDRESS', ('array-variable',)])])
         with self.assertRaises(ValueError):
             check_collisions([('one', ['ADDRESS', ('scalar',)]),
                               ('two', ['ADD RESS', ('scalar',)])])
 
     def test_reject_malformed_declarations(self):
         for parts in ([], ['  '], [('scalar',)], ['X', ('scalar',), ('scalar',)],
-                      ['X', ('unknown',)], ['X', ([],)], ['X- Y'], ['lowercase']):
+                      ['X', ('unknown',)], ['X', ('array',)], ['X', ([],)], ['X- Y'], ['lowercase']):
             with self.subTest(parts=parts), self.assertRaises(ValueError):
                 signature(parts)
 
