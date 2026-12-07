@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "initializer_label": 4200,
+  "test_labels": [4290, 4291, 4292, 4293, 4294, 4295, 4296, 4297, 4298, 4299],
+  "namespaces": {
+    "domain": [{"id": 1, "symbol": "AGENTOPS"}, {"id": 2, "symbol": "OCPP"}],
+    "channel": [{"id": 1, "symbol": "LCD"}, {"id": 2, "symbol": "ANDROID"}],
+    "behavior": [{"id": 1, "symbol": "NORMAL"}, {"id": 2, "symbol": "SIMULATION"}],
+    "sound": [{"id": 1, "symbol": "OK"}, {"id": 2, "symbol": "ERROR"}],
+    "screen": [{"id": 1, "symbol": "STATUS"}, {"id": 2, "symbol": "SUMMARY"}]
+  }
+}

@@ -15,6 +15,7 @@ def main():
     compiler = str(pathlib.Path(args.compiler).resolve())
     expected = {
         'rebinding': b' \nI\n  \nII\n   \nVII\n',
+        'realign': b' \nX\n \nI\n  \nXX\n  \nII\n \nX\n \nI\n',
         'overload': b' \nV\n  \nIX\n',
         'keywords': b'',
         'contexts': b'   \nIII\n  \nII\n  \nIV\n  \nII\n \nI\n',

@@ -45,8 +45,38 @@ checked. These examples do not establish reentrancy or error-path restoration.
   proposed screens and sounds. A provider integration must preserve those
   existing contracts and prove deny/revoke behavior before invoking effects.
 
-No authoritative contextual registry, stable contextual assignments,
-initializer, context stacks, screen/sound implementation, static collision
-checker, or provider-failure handling is delivered by this experiment. The
+No contextual initializer, context stacks, screen/sound implementation,
+complete static collision checker, or provider-failure handling is delivered
+by this experiment. The registry below records proposed version 1 assignments;
+it is not integrated with a library or the compiler. The
 requested full acceptance, including automatic integration with the IDE and
 ordinary programs, remains open. The pinned compiler is unchanged.
+
+## Registry and explicit realignment experiment
+
+`contextual/registry-v1.json` records the initial synthetic vocabulary and
+namespace-local numeric IDs. `contextual_registry.py` validates this data and
+provides deterministic canonical serialization. Its initializer allocation
+(4200) and test slots (4290–4299) are proposed library allocations within the
+currently unallocated range, not implemented entry points or claims that local
+programs cannot use them. The existing published provider allocations and
+(4800) identity are unchanged. Callers must supply discovered occupied labels
+to validation; this module does not automatically inspect a program, system
+libraries, or provider manifests. No generated INTERCAL library is delivered.
+IDs are stable within registry version 1, with separate namespaces; the registry
+contains no target IDs because numeric targets remain to be designed.
+
+The validator rejects duplicate JSON keys, IDs within a namespace, duplicate or
+reserved uppercase symbols, malformed symbols, and conflicting declared labels.
+It does not establish native lexical equivalence for all INTERCAL spellings,
+validate CREATE template ambiguity, check source literals, or enforce runtime
+values. Those require compiler metadata or native runtime validation; this
+registry is not a source parser or a security boundary. Entries do not confer
+permissions. Future integration must still use manifest, lock, and policy checks.
+
+`tests/contextual/realign.i` checks a narrow successful-path technique: it
+STASHes a context register, binds `CHIME OK` to another routine, RETRIEVEs the
+register, then explicitly CREATEs the original binding. Output distinguishes
+both routines and the restored value. This is not yet a general REALIGN routine,
+reentrancy proof, composite instruction, or failure-path restoration. There is
+still no contextual provider integration or policy-denial acceptance.
