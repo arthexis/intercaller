@@ -97,3 +97,7 @@ restore bindings, or authorize effects.
 The four declaration classes correspond to US_SCALAR, US_ELEM, US_ARRVAR
 and US_EXPR in the pinned compiler prunknownstr implementation. This
 subset is a declaration convention, not a complete native lexical model.
+
+## First native synthetic domain library
+
+The opt-in [synthetic domain library](../contextual/README.md) now demonstrates persistent ENTER, single-operation WITHIN, and explicit computed CREATE realignment on the successful synthetic path. The original feasibility experiments remain separate. No generalized context library, autoload admission or provider authorization is implied.

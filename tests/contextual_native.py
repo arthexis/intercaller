@@ -50,6 +50,26 @@ def main():
             if result.stdout != output or result.stderr:
                 raise AssertionError(f'{name}: stdout={result.stdout!r}, stderr={result.stderr!r}')
             print(f'{name}: PASS')
+        # Link the unchanged native caller and explicitly selected synthetic library.
+        # No parser, source substitutions, autoload, or provider dispatch.
+        library = ROOT.parent.parent / 'contextual' / 'synthetic-domain.i'
+        agent = b' \nX\n \nI\n'
+        ocpp = b'  \nXX\n  \nII\n'
+        callers = {
+            'domain_library': agent + ocpp + agent + ocpp + agent + ocpp + agent + agent + agent,
+            'domain_library_reverse': ocpp + agent + ocpp + agent + agent,
+        }
+        for name, golden in callers.items():
+            source = (ROOT / (name + '.i')).read_bytes() + library.read_bytes()
+            (root / (name + '.i')).write_bytes(source)
+            subprocess.run([compiler, '-a', '-b', name + '.i'], cwd=root,
+                           check=True, timeout=60, capture_output=True)
+            for _ in range(2):
+                result = subprocess.run([str(root / name)], cwd=root, check=True,
+                                        timeout=10, capture_output=True)
+                if result.stdout != golden or result.stderr:
+                    raise AssertionError(f'{name}: stdout={result.stdout!r}, stderr={result.stderr!r}')
+            print(f'{name}: PASS')
 
 
 if __name__ == '__main__':
