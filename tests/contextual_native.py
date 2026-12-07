@@ -14,6 +14,7 @@ def main():
     args = parser.parse_args()
     compiler = str(pathlib.Path(args.compiler).resolve())
     expected = {
+        'template_collision': b' \nI\n  \nII\n',
         'rebinding': b' \nI\n  \nII\n   \nVII\n',
         'realign': b' \nX\n \nI\n  \nXX\n  \nII\n \nX\n \nI\n',
         'overload': b' \nV\n  \nIX\n',

@@ -80,3 +80,20 @@ register, then explicitly CREATEs the original binding. Output distinguishes
 both routines and the restored value. This is not yet a general REALIGN routine,
 reentrancy proof, composite instruction, or failure-path restoration. There is
 still no contextual provider integration or policy-denial acceptance.
+
+## Declared template collision checks
+
+`contextual_templates.py` compares explicit template declarations, normalizing
+whitespace and retaining the native scalar, array-element, whole-array and other-expression
+operand classes. For example, `['ADDRESS', ('scalar',)]` represents one
+scalar operand. `check_collisions` rejects equivalent declared signatures; it
+does not discover templates in source or libraries, check native lexical
+validity, or prove that an incomplete list is safe. Callers must enumerate all
+coexisting templates, including those in external libraries. The native
+`template_collision.i` experiment checks that a whitespace-only difference
+rebinds the same template. This check does not implement contextual operations,
+restore bindings, or authorize effects.
+
+The four declaration classes correspond to US_SCALAR, US_ELEM, US_ARRVAR
+and US_EXPR in the pinned compiler prunknownstr implementation. This
+subset is a declaration convention, not a complete native lexical model.
