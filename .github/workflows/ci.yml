@@ -171,6 +171,7 @@ jobs:
           echo "IDE_COMPILER=$compiler" >> "$GITHUB_ENV"
       - run: /usr/bin/python3 -m unittest discover -s tests -p test_compiler_autoload.py -v
       - run: /usr/bin/python3 tests/ide_native.py --compiler "$IDE_COMPILER"
+      - run: /usr/bin/python3 tests/contextual_native.py --compiler "$IDE_COMPILER"
       - name: Measure plain and synthetic native latency
         run: |
           /usr/bin/python3 tests/ide_backend_benchmark.py --compiler "$IDE_COMPILER" --cold 3 --warm 5 > ide-arm64-plain.json
