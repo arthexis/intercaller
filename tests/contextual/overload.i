@@ -1,0 +1,10 @@
+DO .1 <- #7
+DO .2 <- #9
+DO .4 <- .3/.1
+PLEASE STASH .3
+DO .4 <- .3/.2
+PLEASE RETRIEVE .3
+DO .3 <- #5
+DO READ OUT .1
+DO READ OUT .2
+PLEASE GIVE UP
