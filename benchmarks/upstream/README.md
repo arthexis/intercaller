@@ -92,3 +92,13 @@ See [expanded arithmetic and sieve results](../results/expanded-compiler-2026-12
 The second compiler-expanded.patch applies after compiler-native.patch.
 The build helper applies both, and expanded_contract.py validates full
 register effects and mixed operations. See [fork proposal](FORK.md).
+
+## Source licensing scope
+
+The three source patches `scalar-stash-cache.patch`, `compiler-native.patch`
+and `compiler-expanded.patch` modify C-INTERCAL 0.30 and retain its
+GPL-2.0-or-later terms. See the verbatim upstream [COPYING](COPYING).
+Preserve upstream copyright and applicable separate skeleton/manual terms.
+The verified upstream source archive and hash are identified above; the
+public compiler development repository is https://github.com/arthexis/c-intercal .
+This notice does not select a license for independently authored Intercaller code.

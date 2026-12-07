@@ -10,3 +10,12 @@ also requires an approved URL and private credential-file path.
 ### Local compiler and IDE
 
 See [synthetic compiler autoload](docs/compiler-autoload.md) and [local IDE](docs/local-ide.md).
+
+### Experimental browser WebAssembly work
+
+The initial source release does not distribute browser compiler binaries,
+prebuilt WASI libraries, sysroots, SDK archives or a hosted browser IDE.
+Native/local IDE development is independent of that experiment. The separate
+WASM development work remains experimental pending reproducible toolchain
+provenance, distribution notices, corresponding-source review and browser
+acceptance. No site-specific configuration or credentials are provided.
