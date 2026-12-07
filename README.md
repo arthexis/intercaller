@@ -19,3 +19,7 @@ Native/local IDE development is independent of that experiment. The separate
 WASM development work remains experimental pending reproducible toolchain
 provenance, distribution notices, corresponding-source review and browser
 acceptance. No site-specific configuration or credentials are provided.
+
+### License
+
+See [LICENSING.md](LICENSING.md) and [LICENSE](LICENSE) for project and third-party terms.
