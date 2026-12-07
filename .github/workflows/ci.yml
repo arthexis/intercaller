@@ -1,12 +1,14 @@
 name: Intercaller contracts
-on: [push, pull_request]
+on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
   contracts:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - run: sudo apt-get update && sudo apt-get install -y intercal python3-jsonschema ansible-core
       - run: /usr/bin/python3 -m unittest discover -s tests -v
       - run: sh tests/native.sh
@@ -15,7 +17,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - run: sudo apt-get update && sudo apt-get install -y intercal python3-jsonschema
       - run: /usr/bin/python3 benchmarks/run.py --smoke --optimizations --output benchmark-smoke.json
       - run: /usr/bin/python3 benchmarks/steady.py --smoke --mode Of --repeats 1 --output benchmark-steady.json
@@ -24,7 +28,7 @@ jobs:
           lib=$(dirname "$(dpkg -L intercal | grep '/libick.a$' | head -1)")
           test -f "$include/abcess.h" && test -f "$lib/libick.a"
           /usr/bin/python3 benchmarks/select_bench.py --smoke --repeats 1 --include "$include" --lib "$lib" --output benchmark-select.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: benchmark-smoke
           path: |
@@ -35,7 +39,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - run: sudo apt-get update && sudo apt-get install -y intercal
       - run: |
           curl --fail --silent --show-error --location --max-time 30 https://deb.debian.org/debian/pool/main/i/intercal/intercal_0.30.orig.tar.gz -o "$RUNNER_TEMP/intercal.tar.gz"
@@ -53,7 +59,7 @@ jobs:
           for case in arithmetic alias; do
             /usr/bin/python3 benchmarks/upstream/native_arithmetic.py --source "$RUNNER_TEMP/upstream" --syslib "$syslib" --include "$include" --lib "$lib" --case "$case" --smoke --repeats 1 --output "native-$case.json"
           done
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: upstream-runtime
           path: |
@@ -67,7 +73,9 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 8
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - name: Test unprivileged local toolchain in Debian 12
         run: |
           docker run --rm -v "$PWD:/src:ro" debian:12 sh -ec '
@@ -80,7 +88,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - run: sudo apt-get update && sudo apt-get install -y intercal gcc patch
       - run: |
           curl --fail --silent --show-error --location --max-time 30 https://deb.debian.org/debian/pool/main/i/intercal/intercal_0.30.orig.tar.gz -o "$RUNNER_TEMP/intercal.tar.gz"
@@ -99,7 +109,7 @@ jobs:
           /usr/bin/python3 benchmarks/upstream/expanded_contract.py --ick "$RUNNER_TEMP/compiler/ick-native" --include "$include" --lib "$lib" --syslib "$syslib" --mixed --output compiler-mixed.json
           /usr/bin/python3 benchmarks/upstream/compiler_bench.py --ick "$RUNNER_TEMP/compiler/ick-native" --include "$include" --lib "$lib" --syslib "$syslib" --smoke --repeats 1 --output compiler-benchmark.json
           /usr/bin/python3 benchmarks/upstream/compiler_bench.py --ick "$RUNNER_TEMP/compiler/ick-native" --include "$include" --lib "$lib" --syslib "$syslib" --case sieve --smoke --repeats 1 --output compiler-sieve.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: upstream-compiler
           path: compiler-*.json
@@ -107,7 +117,9 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - name: Install native IDE test prerequisites
         run: |
           sudo apt-get update
@@ -136,7 +148,7 @@ jobs:
           /usr/bin/python3 tests/ide_stage_profile.py --compiler "$compiler" --repeats 4 > ide-stage-profile.json
           /usr/bin/python3 tests/ide_http_latency.py --compiler "$compiler" --repeats 20 > ide-http-latency.json
           cat ide-backend.json ide-browser.jsonl ide-backend-synthetic.json ide-stage-profile.json ide-http-latency.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: local-ide-latency
           path: |
@@ -149,7 +161,9 @@ jobs:
     runs-on: ubuntu-22.04-arm
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - run: sudo apt-get update && sudo apt-get install -y intercal util-linux
       - name: Build pinned native metadata compiler (disposable)
         run: |
@@ -164,7 +178,7 @@ jobs:
           /usr/bin/python3 tests/ide_stage_profile.py --compiler "$IDE_COMPILER" --repeats 4 > ide-arm64-stages.json
           /usr/bin/python3 tests/ide_http_latency.py --compiler "$IDE_COMPILER" --repeats 20 > ide-arm64-http.json
           cat ide-arm64-plain.json ide-arm64-synthetic.json ide-arm64-stages.json ide-arm64-http.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: local-ide-arm64-latency
           path: |
