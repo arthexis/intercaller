@@ -11,6 +11,8 @@ jobs:
           persist-credentials: false
       - run: sudo apt-get update && sudo apt-get install -y intercal python3-jsonschema ansible-core
       - run: /usr/bin/python3 -m unittest discover -s tests -v
+      - name: Synthetic WASM worker contracts (no binary build)
+        run: node wasm/worker_test.mjs
       - run: sh tests/native.sh
       - run: /usr/bin/python3 tests/install_isolated.py
   benchmark-smoke:

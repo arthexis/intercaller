@@ -1,0 +1,43 @@
+# Experimental client-side IDE
+
+Related to #5 and c-intercal #20. This is an additive build target, not a replacement
+for the ordinary native CLI or local IDE. The static site reuses the existing editor,
+compile-on-edit, diagnostics, stdin, Run and Stop UI.
+
+Emscripten builds the actual C-INTERCAL compiler (C emitter). Browsercc 0.1.1
+runs Clang/LLD in WebAssembly to compile that C against the prebuilt WASI runtime.
+Browser WASI shim 0.4.2 runs a fresh module instance with explicit stdin/stdout.
+No compiler RPC, live providers, credentials, deployment, or containers. The emitter toolchain and dependency package versions are pinned; BrowserCC embedded build provenance remains unresolved. The the page fetches local static assets only.
+
+The initial scope is ordinary INTERCAL, not external C bindings or full language
+coverage. A Worker handles compile and run, Stop terminates it, and a 60-second
+prototype deadline bounds the entire job. One exact-source module is cached.
+Runtime memory is limited; LLVM itself is a large download (about 95 MB uncompressed
+for compiler, linker and sysroot). CI measures three fresh Chromium profiles, ten distinct warm edits (including
+250 ms debounce), and ten same-source cached runs. Report median, nearest-rank
+p95, maximum and raw samples. The asset report counts exact raw and estimated
+gzip bytes (not network transfer). Full license and provenance review
+of the LLVM/sysroot distribution is required before publishing the bundle.
+
+Reproduction: see wasm/experimental-ci.yml; the CI server is static GET-only,
+temporary, and never compiles source on the host. The native backend is unchanged.
+
+The current compiler pin `7b133f0` is an ancestor of C-INTERCAL main merge
+`b2238973d50701f626ead1b33935253ebfc0c331` (#22/#25/#26). The later
+merge adds opt-in stable callback identity and an experimental Linux/GCC
+cache-session research API. That API assumes a trusted local compiler and
+private filesystem; it is not used by this browser worker. Updating the WASM
+pin requires a fresh cross-build and browser/native differential validation.
+
+Run `node wasm/worker_test.mjs` for the isolated worker cache and fetch-retry
+contracts; this does not substitute for real browser acceptance. The cache
+retains successful diagnostics with the exact-source module and creates a
+fresh guest for each run. A failed runtime download can be retried.
+
+## Source-only experiment
+
+No compiler binaries, SDK archives, sysroots, prebuilt WASI runtime or hosted
+site are distributed by this repository. The inactive build recipe is retained
+for review, not activation. Public CI runs only the synthetic worker tests;
+full browser acceptance and reproducible provenance/corresponding-source
+clearance remain separate gates. No live provider or credential integration.
