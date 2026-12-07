@@ -1,3 +1,4 @@
+# INACTIVE reference recipe. Do not move under .github/workflows or publish built assets without separate approval.
 name: Browser WebAssembly prototype
 on: [push, pull_request, workflow_dispatch]
 permissions:

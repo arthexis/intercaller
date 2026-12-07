@@ -15,8 +15,7 @@ See [synthetic compiler autoload](docs/compiler-autoload.md) and [local IDE](doc
 
 The initial source release does not distribute browser compiler binaries,
 prebuilt WASI libraries, sysroots, SDK archives or a hosted browser IDE.
-Native/local IDE development is independent of that experiment. The separate
-WASM development work remains experimental pending reproducible toolchain
+Native/local IDE development is independent of that experiment. The source-only [WASM experiment](wasm/README.md) remains experimental pending reproducible toolchain
 provenance, distribution notices, corresponding-source review and browser
 acceptance. No site-specific configuration or credentials are provided.
 

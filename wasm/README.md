@@ -1,14 +1,13 @@
 # Experimental client-side IDE
 
-Related to #30 and c-intercal #20. This is an additive build target, not a replacement
+Related to #5 and c-intercal #20. This is an additive build target, not a replacement
 for the ordinary native CLI or local IDE. The static site reuses the existing editor,
 compile-on-edit, diagnostics, stdin, Run and Stop UI.
 
 Emscripten builds the actual C-INTERCAL compiler (C emitter). Browsercc 0.1.1
 runs Clang/LLD in WebAssembly to compile that C against the prebuilt WASI runtime.
 Browser WASI shim 0.4.2 runs a fresh module instance with explicit stdin/stdout.
-No compiler RPC, live providers, credentials, deployment, or containers. Build-time
-dependencies are pinned; the page fetches local static assets only.
+No compiler RPC, live providers, credentials, deployment, or containers. The emitter toolchain and dependency package versions are pinned; BrowserCC embedded build provenance remains unresolved. The the page fetches local static assets only.
 
 The initial scope is ordinary INTERCAL, not external C bindings or full language
 coverage. A Worker handles compile and run, Stop terminates it, and a 60-second
@@ -34,3 +33,11 @@ Run `node wasm/worker_test.mjs` for the isolated worker cache and fetch-retry
 contracts; this does not substitute for real browser acceptance. The cache
 retains successful diagnostics with the exact-source module and creates a
 fresh guest for each run. A failed runtime download can be retried.
+
+## Source-only experiment
+
+No compiler binaries, SDK archives, sysroots, prebuilt WASI runtime or hosted
+site are distributed by this repository. The inactive build recipe is retained
+for review, not activation. Public CI runs only the synthetic worker tests;
+full browser acceptance and reproducible provenance/corresponding-source
+clearance remain separate gates. No live provider or credential integration.
