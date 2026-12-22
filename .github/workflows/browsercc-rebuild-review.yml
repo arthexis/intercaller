@@ -1,0 +1,42 @@
+name: BrowserCC pinned rebuild review
+on:
+  workflow_dispatch:
+  push:
+    branches: [test/browsercc-cdn-review]
+    paths:
+      - wasm/rebuild_browsercc.sh
+      - .github/workflows/browsercc-rebuild-review.yml
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - name: Install build tools
+        run: sudo apt-get update && sudo apt-get install -y build-essential cmake ninja-build python3 curl
+      - name: Prepare pinned Emscripten SDK
+        run: |
+          git clone --quiet https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          git -C "$RUNNER_TEMP/emsdk" checkout --quiet --detach c0bb220cb6e6f4e0fabb6f6db9efd53390ef5e56
+          "$RUNNER_TEMP/emsdk/emsdk" install 4.0.23
+          "$RUNNER_TEMP/emsdk/emsdk" activate 4.0.23
+      - name: Build and test unpublished candidate
+        run: bash wasm/rebuild_browsercc.sh "$RUNNER_TEMP/browsercc-candidate" "$RUNNER_TEMP/emsdk"
+      - name: Publish review evidence only (no binaries and no npm publication)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: browsercc-rebuild-evidence
+          path: |
+            ${{ runner.temp }}/browsercc-candidate/package/PROVENANCE.json
+            ${{ runner.temp }}/browsercc-candidate/package.sha256
+            ${{ runner.temp }}/browsercc-candidate/emcc-version.txt
+          if-no-files-found: warn
+          retention-days: 30
