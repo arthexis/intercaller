@@ -17,7 +17,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install build tools
-        run: sudo apt-get update && sudo apt-get install -y build-essential cmake ninja-build python3 curl
+        run: sudo apt-get update && sudo apt-get install -y build-essential cmake ninja-build python3 python3-venv python3-jsonschema clang-18 llvm-18 curl
       - name: Prepare pinned Emscripten SDK
         run: |
           git clone --quiet https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
@@ -26,7 +26,62 @@ jobs:
           "$RUNNER_TEMP/emsdk/emsdk" activate 4.0.23
       - name: Build and test unpublished candidate
         run: bash wasm/rebuild_browsercc.sh "$RUNNER_TEMP/browsercc-candidate" "$RUNNER_TEMP/emsdk"
-      - name: Publish review evidence only (no binaries and no npm publication)
+      - name: Test the rebuilt package in the real INTERCAL browser IDE
+        shell: bash
+        run: |
+          set -euo pipefail
+          candidate="$RUNNER_TEMP/browsercc-candidate"
+          site="$RUNNER_TEMP/browsercc-site"
+          packs="$RUNNER_TEMP/wasm-packs"
+          mkdir "$site" "$packs"
+          (cd "$packs"; npm pack --ignore-scripts browsercc@0.1.1 @bjorn3/browser_wasi_shim@0.4.2)
+          wasm/stage.sh "$site" "$packs"
+          # Replace the reviewed staging copy with the exact newly built BrowserCC.
+          # The candidate npm tarball will only be retained after the browser test.
+          python3 - "$candidate" "$site" <<'PY'
+          from pathlib import Path
+          import hashlib, json, shutil, sys, tarfile
+          candidate, site = map(Path, sys.argv[1:])
+          package = candidate / "package"
+          manifest = json.loads((package / "PROVENANCE.json").read_text())
+          archive, = candidate.glob("*.tgz")
+          assert hashlib.sha256(archive.read_bytes()).hexdigest() == (candidate / "package.sha256").read_text().split()[0]
+          with tarfile.open(archive, "r:gz") as tar:
+              for name, evidence in manifest["files"].items():
+                  data = tar.extractfile("package/" + name).read()
+                  assert len(data) == evidence["bytes"] and hashlib.sha256(data).hexdigest() == evidence["sha256"]
+                  assert data == (package / name).read_bytes()
+                  (site / "vendor/browsercc" / Path(name).name).write_bytes(data)
+          worker = site / "worker.mjs"
+          text = worker.read_text()
+          marker = 'flags:["--target=wasm32-wasi"'
+          assert text.count(marker) == 1
+          worker.write_text(text.replace(marker, 'flags:["--driver-mode=gcc","--target=wasm32-wasi"'))
+          PY
+          git clone --quiet https://github.com/arthexis/c-intercal.git "$RUNNER_TEMP/c-intercal"
+          git -C "$RUNNER_TEMP/c-intercal" checkout --quiet --detach "$(cat wasm/compiler-revision)"
+          "$RUNNER_TEMP/c-intercal/ci/build.sh" "$RUNNER_TEMP/intercal-build" > "$RUNNER_TEMP/intercal-build.log" 2>&1 || { tail -80 "$RUNNER_TEMP/intercal-build.log"; exit 1; }
+          source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          "$RUNNER_TEMP/c-intercal/wasm/build.sh" "$RUNNER_TEMP/intercal-build/candidate" "$site/vendor/browsercc/sysroot.tar" "$site"
+          wasm/source-bundle.sh "$RUNNER_TEMP/c-intercal" "$RUNNER_TEMP/intercal-build/upstream.tar.gz" "$RUNNER_TEMP/intercal-source"
+          python3 -m venv --system-site-packages "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/python" -m pip install --disable-pip-version-check --no-deps websockets==10.4
+          browser=$(command -v google-chrome || command -v chromium)
+          "$RUNNER_TEMP/venv/bin/python" wasm/browser_test.py "$site" "$browser" | tee "$RUNNER_TEMP/browsercc-browser.json"
+      - name: Retain verified BrowserCC candidate package and INTERCAL source material
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: browsercc-browser-tested-candidate
+          path: |
+            ${{ runner.temp }}/browsercc-candidate/*.tgz
+            ${{ runner.temp }}/browsercc-candidate/package.sha256
+            ${{ runner.temp }}/browsercc-candidate/package/PROVENANCE.json
+            ${{ runner.temp }}/browsercc-browser.json
+            ${{ runner.temp }}/intercal-source/intercaller-wasm-source.tar.gz
+            ${{ runner.temp }}/intercal-source/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 30
+      - name: Publish review evidence only (no npm publication)
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -37,3 +92,4 @@ jobs:
             ${{ runner.temp }}/browsercc-candidate/emcc-version.txt
           if-no-files-found: warn
           retention-days: 30
+
