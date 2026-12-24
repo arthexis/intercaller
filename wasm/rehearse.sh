@@ -30,10 +30,14 @@ if grep -aFq -- "$RUNNER_TEMP/" "$emitter"; then
   exit 1
 fi
 (cd "$RUNNER_TEMP/site" && sha256sum ick.wasm)
+revision=$(git rev-parse HEAD)
+python3 -m wasm.sbom "$RUNNER_TEMP/site" "$revision"
 python3 wasm/asset_sizes.py "$RUNNER_TEMP/site" | tee "$INTERCALLER_RESULT/wasm-sizes.json"
 browser=$(command -v google-chrome || command -v chromium)
 "$RUNNER_TEMP/venv/bin/python" wasm/browser_test.py "$RUNNER_TEMP/site" "$browser" | tee "$INTERCALLER_RESULT/wasm-browser.json"
+python3 -m wasm.sbom --verify "$RUNNER_TEMP/site" "$revision"
+cp "$RUNNER_TEMP/site/sbom.cdx.json" "$INTERCALLER_RESULT/"
 ci/source-receipt.sh "$RUNNER_TEMP/c-intercal.git" "$INTERCALLER_RESULT/evidence" wasm/compiler-revision
 cp -R "$RUNNER_TEMP/site/notices" "$INTERCALLER_RESULT/evidence/"
-cp wasm/{rehearse.sh,stage_browsercc.py,compiler-paths.patch,stage.sh,build_static.py,worker.mjs,transport.js} "$INTERCALLER_RESULT/evidence/"
+cp wasm/{components.py,sbom.py,notices.sha256,rehearse.sh,stage_browsercc.py,compiler-paths.patch,stage.sh,build_static.py,worker.mjs,transport.js} "$INTERCALLER_RESULT/evidence/"
 (cd "$RUNNER_TEMP/site" && find . -type f -print0 | sort -z | xargs -0 sha256sum) > "$INTERCALLER_RESULT/site.sha256"

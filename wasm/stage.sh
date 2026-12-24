@@ -17,7 +17,8 @@ done
 for license in APACHE MIT; do
   tar -xOf "$packs/bjorn3-browser_wasi_shim-0.4.2.tgz" "package/LICENSE-$license" > "$out/notices/wasi-$license.txt"
 done
-for notice in PROVENANCE.md c-intercal-COPYING.txt; do
+cp "$(dirname "$0")/../LICENSING.md" "$out/notices/INTERCALLER.md"
+for notice in PROVENANCE.md c-intercal-COPYING.txt ick-wrap.txt bison-parser.txt; do
   cp "$(dirname "$0")/third_party_notices/$notice" "$out/notices/"
 done
 python3 "$(dirname "$0")/build_static.py" "$out"
