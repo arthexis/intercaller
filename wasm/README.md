@@ -41,3 +41,5 @@ site are distributed by this repository. The inactive build recipe is retained
 for review, not activation. Public CI runs only the synthetic worker tests;
 full browser acceptance and reproducible provenance/corresponding-source
 clearance remain separate gates. No live provider or credential integration.
+
+For local rehearsal and evidence retention see [build workspaces](../docs/build-workspaces.md).

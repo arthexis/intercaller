@@ -45,7 +45,9 @@ jobs:
         with:
           persist-credentials: false
       - run: sudo apt-get update && sudo apt-get install -y intercal
-      - run: |
+      - name: Run in a disposable build workspace
+        run: |
+          python3 ci/workspace.py -- bash -eo pipefail <<'JOB'
           curl --fail --silent --show-error --location --max-time 30 https://deb.debian.org/debian/pool/main/i/intercal/intercal_0.30.orig.tar.gz -o "$RUNNER_TEMP/intercal.tar.gz"
           echo "b38b62a61a3cb5b0d3ce9f2d09c97bd74796979d532615073025a7fff6be1715  $RUNNER_TEMP/intercal.tar.gz" | sha256sum -c -
           mkdir "$RUNNER_TEMP/upstream"
@@ -61,6 +63,7 @@ jobs:
           for case in arithmetic alias; do
             /usr/bin/python3 benchmarks/upstream/native_arithmetic.py --source "$RUNNER_TEMP/upstream" --syslib "$syslib" --include "$include" --lib "$lib" --case "$case" --smoke --repeats 1 --output "native-$case.json"
           done
+          JOB
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: upstream-runtime
@@ -94,7 +97,9 @@ jobs:
         with:
           persist-credentials: false
       - run: sudo apt-get update && sudo apt-get install -y intercal gcc patch
-      - run: |
+      - name: Run in a disposable build workspace
+        run: |
+          python3 ci/workspace.py -- bash -eo pipefail <<'JOB'
           curl --fail --silent --show-error --location --max-time 30 https://deb.debian.org/debian/pool/main/i/intercal/intercal_0.30.orig.tar.gz -o "$RUNNER_TEMP/intercal.tar.gz"
           echo "b38b62a61a3cb5b0d3ce9f2d09c97bd74796979d532615073025a7fff6be1715  $RUNNER_TEMP/intercal.tar.gz" | sha256sum -c -
           mkdir "$RUNNER_TEMP/upstream"
@@ -111,6 +116,7 @@ jobs:
           /usr/bin/python3 benchmarks/upstream/expanded_contract.py --ick "$RUNNER_TEMP/compiler/ick-native" --include "$include" --lib "$lib" --syslib "$syslib" --mixed --output compiler-mixed.json
           /usr/bin/python3 benchmarks/upstream/compiler_bench.py --ick "$RUNNER_TEMP/compiler/ick-native" --include "$include" --lib "$lib" --syslib "$syslib" --smoke --repeats 1 --output compiler-benchmark.json
           /usr/bin/python3 benchmarks/upstream/compiler_bench.py --ick "$RUNNER_TEMP/compiler/ick-native" --include "$include" --lib "$lib" --syslib "$syslib" --case sieve --smoke --repeats 1 --output compiler-sieve.json
+          JOB
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: upstream-compiler
@@ -122,34 +128,25 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - name: Install native IDE test prerequisites
+      - run: sudo apt-get update
+      - run: sudo apt-get install -y intercal util-linux python3-venv python3-jsonschema
+      - name: Run in a disposable build workspace
         run: |
-          sudo apt-get update
-          sudo apt-get install -y intercal util-linux python3-venv python3-jsonschema
+          python3 ci/workspace.py -- bash -eo pipefail <<'JOB'
           /usr/bin/python3 -m venv "$RUNNER_TEMP/ide-venv"
           "$RUNNER_TEMP/ide-venv/bin/python" -m pip install --disable-pip-version-check --no-deps websockets==10.4
-      - name: Build pinned native metadata compiler (disposable)
-        run: |
-          compiler=$(ci/build-native-toolchain.sh "$RUNNER_TEMP/native-compiler")
-          echo "IDE_COMPILER=$compiler" >> "$GITHUB_ENV"
-      - name: Native execution and normal Chromium acceptance
-        run: |
+          compiler=$(ci/native-job.sh)
           set -eu
-          compiler="$IDE_COMPILER"
           browser=$(command -v google-chrome || command -v chromium)
           /usr/bin/python3 tests/ide_native.py --compiler "$compiler"
           "$RUNNER_TEMP/ide-venv/bin/python" tests/ide_browser.py --compiler "$compiler" --browser "$browser"
-      - name: Sample backend and browser latency
-        run: |
-          set -eu
-          compiler="$IDE_COMPILER"
-          browser=$(command -v google-chrome || command -v chromium)
           /usr/bin/python3 tests/ide_backend_benchmark.py --compiler "$compiler" --cold 3 --warm 5 > ide-backend.json
           "$RUNNER_TEMP/ide-venv/bin/python" tests/ide_browser.py --compiler "$compiler" --browser "$browser" --profile all --benchmark --cold 3 --warm 5 > ide-browser.jsonl
           /usr/bin/python3 tests/ide_backend_benchmark.py --compiler "$compiler" --profile synthetic --cold 3 --warm 10 > ide-backend-synthetic.json
           /usr/bin/python3 tests/ide_stage_profile.py --compiler "$compiler" --repeats 4 > ide-stage-profile.json
           /usr/bin/python3 tests/ide_http_latency.py --compiler "$compiler" --repeats 20 > ide-http-latency.json
           cat ide-backend.json ide-browser.jsonl ide-backend-synthetic.json ide-stage-profile.json ide-http-latency.json
+          JOB
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: local-ide-latency
@@ -167,20 +164,19 @@ jobs:
         with:
           persist-credentials: false
       - run: sudo apt-get update && sudo apt-get install -y intercal util-linux
-      - name: Build pinned native metadata compiler (disposable)
+      - name: Run in a disposable build workspace
         run: |
-          compiler=$(ci/build-native-toolchain.sh "$RUNNER_TEMP/native-compiler")
-          echo "IDE_COMPILER=$compiler" >> "$GITHUB_ENV"
-      - run: /usr/bin/python3 -m unittest discover -s tests -p test_compiler_autoload.py -v
-      - run: /usr/bin/python3 tests/ide_native.py --compiler "$IDE_COMPILER"
-      - run: /usr/bin/python3 tests/contextual_native.py --compiler "$IDE_COMPILER"
-      - name: Measure plain and synthetic native latency
-        run: |
-          /usr/bin/python3 tests/ide_backend_benchmark.py --compiler "$IDE_COMPILER" --cold 3 --warm 5 > ide-arm64-plain.json
-          /usr/bin/python3 tests/ide_backend_benchmark.py --compiler "$IDE_COMPILER" --profile synthetic --cold 3 --warm 10 > ide-arm64-synthetic.json
-          /usr/bin/python3 tests/ide_stage_profile.py --compiler "$IDE_COMPILER" --repeats 4 > ide-arm64-stages.json
-          /usr/bin/python3 tests/ide_http_latency.py --compiler "$IDE_COMPILER" --repeats 20 > ide-arm64-http.json
+          python3 ci/workspace.py -- bash -eo pipefail <<'JOB'
+          compiler=$(ci/native-job.sh)
+          /usr/bin/python3 -m unittest discover -s tests -p test_compiler_autoload.py -v
+          /usr/bin/python3 tests/ide_native.py --compiler "$compiler"
+          /usr/bin/python3 tests/contextual_native.py --compiler "$compiler"
+          /usr/bin/python3 tests/ide_backend_benchmark.py --compiler "$compiler" --cold 3 --warm 5 > ide-arm64-plain.json
+          /usr/bin/python3 tests/ide_backend_benchmark.py --compiler "$compiler" --profile synthetic --cold 3 --warm 10 > ide-arm64-synthetic.json
+          /usr/bin/python3 tests/ide_stage_profile.py --compiler "$compiler" --repeats 4 > ide-arm64-stages.json
+          /usr/bin/python3 tests/ide_http_latency.py --compiler "$compiler" --repeats 20 > ide-arm64-http.json
           cat ide-arm64-plain.json ide-arm64-synthetic.json ide-arm64-stages.json ide-arm64-http.json
+          JOB
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: local-ide-arm64-latency
