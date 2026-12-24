@@ -14,11 +14,24 @@ wasm/stage.sh "$RUNNER_TEMP/site" "$RUNNER_TEMP/packs"
 ci/pinned-source.sh https://github.com/arthexis/c-intercal.git "$(cat wasm/compiler-revision)" "$RUNNER_TEMP/c-intercal" refs/tags/0.30:refs/tags/0.30
 GIT_DIR="$RUNNER_TEMP/c-intercal.git" "$RUNNER_TEMP/c-intercal/ci/build.sh" "$RUNNER_TEMP/build" > "$RUNNER_TEMP/build.log" 2>&1 || { tail -c 8192 "$RUNNER_TEMP/build.log"; exit 1; }
 source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
-"$RUNNER_TEMP/c-intercal/wasm/build.sh" "$RUNNER_TEMP/build/candidate" "$RUNNER_TEMP/site/vendor/browsercc/sysroot.tar" "$RUNNER_TEMP/site"
+# The ABI adapter compiles a temporary perpet.c. Keep its assertion
+# diagnostics stable without altering the pinned source or the linked bytes.
+recipe="$RUNNER_TEMP/c-intercal/wasm/build.sh"
+echo "234cb412472609591c1845bb31fcc6cec9d91714a4fe3186dcae890a05839cdf  $recipe" | sha256sum -c -
+patch --batch --fuzz=0 -o "$RUNNER_TEMP/wasm-build.sh" "$recipe" < wasm/compiler-paths.patch
+sh "$RUNNER_TEMP/wasm-build.sh" "$RUNNER_TEMP/build/candidate" "$RUNNER_TEMP/site/vendor/browsercc/sysroot.tar" "$RUNNER_TEMP/site"
+# Check the original emitter before the browser runs or hashes are recorded.
+emitter="$RUNNER_TEMP/site/ick.wasm"
+grep -aFq -- '/intercaller/wasm/perpet.c' "$emitter"
+if grep -aFq -- "$RUNNER_TEMP/" "$emitter"; then
+  echo "Wasm emitter contains a private job path" >&2
+  exit 1
+fi
+(cd "$RUNNER_TEMP/site" && sha256sum ick.wasm)
 python3 wasm/asset_sizes.py "$RUNNER_TEMP/site" | tee "$INTERCALLER_RESULT/wasm-sizes.json"
 browser=$(command -v google-chrome || command -v chromium)
 "$RUNNER_TEMP/venv/bin/python" wasm/browser_test.py "$RUNNER_TEMP/site" "$browser" | tee "$INTERCALLER_RESULT/wasm-browser.json"
 ci/source-receipt.sh "$RUNNER_TEMP/c-intercal.git" "$INTERCALLER_RESULT/evidence" wasm/compiler-revision
 cp -R "$RUNNER_TEMP/site/notices" "$INTERCALLER_RESULT/evidence/"
-cp wasm/{rehearse.sh,stage.sh,build_static.py,worker.mjs,transport.js} "$INTERCALLER_RESULT/evidence/"
+cp wasm/{rehearse.sh,compiler-paths.patch,stage.sh,build_static.py,worker.mjs,transport.js} "$INTERCALLER_RESULT/evidence/"
 (cd "$RUNNER_TEMP/site" && find . -type f -print0 | sort -z | xargs -0 sha256sum) > "$INTERCALLER_RESULT/site.sha256"

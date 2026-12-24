@@ -1,0 +1,10 @@
+--- a/wasm/build.sh
++++ b/wasm/build.sh
+@@ -30,6 +30,7 @@
+     (work/Path(src).name).write_text(source.replace(old,new))
+ PYCODE
+ emcc -O0 -g2 -Wl,--fatal-warnings -fno-common -Wno-implicit-function-declaration -I. -Isrc \
++  "-fmacro-prefix-map=$work=/intercaller/wasm" \
+   -DYYDEBUG -DICK_HAVE_STDINT_H=1 \
+   '-DICKCSKELDIR="/ick-data"' '-DICKSYSDIR="/ick-data"' \
+   src/feh2.c src/dekludge.c src/ick_lose.c src/fiddle.c "$work/perpet.c" \

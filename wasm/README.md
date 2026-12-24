@@ -43,3 +43,19 @@ full browser acceptance and reproducible provenance/corresponding-source
 clearance remain separate gates. No live provider or credential integration.
 
 For local rehearsal and evidence retention see [build workspaces](../docs/build-workspaces.md).
+
+## Reproducing the emitter
+
+Install GNU patch along with the prerequisites in experimental-ci.yml.
+The pinned fork builds a temporary copy of perpet.c for its Wasm ABI
+adaptations. Clang expands the assertion file name to that absolute path.
+compiler-paths.patch maps the scratch prefix to /intercaller/wasm during
+preprocessing. The rehearsal checks the recipe digest before applying the
+patch to a disposable copy and checks the resulting diagnostic path.
+Assertions and the linker output remain intact. Review the patch and the
+digest together when updating the fork.
+
+Run each rehearsal in a fresh workspace. Compare the ick.wasm entry in
+site.sha256 across runs, then compare the complete site.sha256 files.
+These hashes cover the original files before compression. The outer
+SHA256SUMS also covers timing measurements which vary between runs.
