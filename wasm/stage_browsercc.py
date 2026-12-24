@@ -33,44 +33,46 @@ def stage(path, site, evidence):
     raw = verified_bytes(path)
     vendor = site / "vendor/browsercc"
     notices = site / "notices/browsercc"
-    with tarfile.open(fileobj=io.BytesIO(raw), mode="r:gz") as archive:
-        members = {}
+    seen = set()
+    expected = {"dist/" + n for n in DIST | {"index.d.ts"}}
+    hashes = {}
+    # The package digest is already pinned. Stream in physical order so
+    # reading the notices never causes another pass over the Wasm payloads.
+    site.mkdir()
+    vendor.mkdir(parents=True)
+    notices.mkdir(parents=True)
+    evidence.mkdir()
+    with tarfile.open(fileobj=io.BytesIO(raw), mode="r|gz") as archive:
         for member in archive:
             name = member.name.removeprefix("package/")
             if (not member.isfile() or member.name != "package/" + name
-                    or name in members or name.startswith("/") or ".." in name.split("/")):
+                    or name in seen or name.startswith("/") or ".." in name.split("/")):
                 raise ValueError("invalid package member")
-            members[name] = member
-
-        def read(name):
-            return archive.extractfile(members[name]).read()
-
-        meta = json.loads(read("package.json"))
-        if (meta.get("name"), meta.get("version")) != ("@arthexis/browsercc", "0.1.1-arthexis.1"):
-            raise ValueError("unexpected package identity")
-        manifest = json.loads(read("PROVENANCE.json"))["files"]
-        expected = {"dist/" + n for n in DIST | {"index.d.ts"}}
-        if set(manifest) != expected or {n for n in members if n.startswith("dist/")} != expected:
-            raise ValueError("unexpected BrowserCC inventory")
-
-        site.mkdir()
-        vendor.mkdir(parents=True)
-        notices.mkdir(parents=True)
-        evidence.mkdir()
-        for name, entry in manifest.items():
-            data = read(name)
-            if len(data) != entry["bytes"] or hashlib.sha256(data).hexdigest() != entry["sha256"]:
-                raise ValueError(f"BrowserCC provenance mismatch for {name}")
-            if Path(name).name in DIST:
-                (vendor / Path(name).name).write_bytes(data)
-        for name in EVIDENCE:
-            (evidence / name).write_bytes(read(name))
-        for name in ("LICENSE", "ARTHEXIS-NOTICES.md", "PROVENANCE.json"):
-            (notices / name).write_bytes(read(name))
-        for name in members:
+            seen.add(name)
+            data = archive.extractfile(member).read()
+            if name.startswith("dist/"):
+                if name not in expected:
+                    raise ValueError("unexpected BrowserCC inventory")
+                hashes[name] = {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+                if Path(name).name in DIST:
+                    (vendor / Path(name).name).write_bytes(data)
+            if name in EVIDENCE:
+                (evidence / name).write_bytes(data)
+            if name in {"LICENSE", "ARTHEXIS-NOTICES.md", "PROVENANCE.json"}:
+                (notices / name).write_bytes(data)
             if name.startswith("notices/"):
-                (notices / Path(name).name).write_bytes(read(name))
-        (evidence / "package.sha256").write_text(f"{PACKAGE_SHA256}  {Path(MEMBER).name}\n")
+                with (notices / Path(name).name).open("xb") as output:
+                    output.write(data)
+            del data
+
+    if not EVIDENCE.issubset(seen) or set(hashes) != expected:
+        raise ValueError("incomplete BrowserCC package")
+    meta = json.loads((evidence / "package.json").read_bytes())
+    if (meta.get("name"), meta.get("version")) != ("@arthexis/browsercc", "0.1.1-arthexis.1"):
+        raise ValueError("unexpected package identity")
+    if hashes != json.loads((evidence / "PROVENANCE.json").read_bytes()).get("files"):
+        raise ValueError("BrowserCC provenance mismatch")
+    (evidence / "package.sha256").write_text(f"{PACKAGE_SHA256}  {Path(MEMBER).name}\n")
     print(f"Verified @arthexis/browsercc 0.1.1-arthexis.1 sha256={PACKAGE_SHA256}")
 
 
