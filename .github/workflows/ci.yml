@@ -25,9 +25,11 @@ jobs:
           set -euo pipefail
           stage=$(mktemp -d "$RUNNER_TEMP/isolated-XXXXXXXX")
           export RUNNER_TEMP="$stage"
-          trap 'du -sb "$stage"; find "$stage" -type f | wc -l' EXIT
+          trap 'echo "Residual files $(find "$stage" -type f | wc -l)"' EXIT
           /usr/bin/python3 ci/workspace.py --output "$stage/evidence" -- bash -eo pipefail -c '
-            export PATH="/usr/bin:$PATH"
+            mkdir "$RUNNER_TEMP/python-bin"
+            ln -s /usr/bin/python3 "$RUNNER_TEMP/python-bin/python3"
+            export PATH="$RUNNER_TEMP/python-bin:$PATH"
             bash wasm/rehearse.sh
             (cd "$RUNNER_TEMP/site" && sha256sum -c "$INTERCALLER_RESULT/site.sha256" --quiet)
             test -s "$RUNNER_TEMP/site/ick.wasm"
@@ -46,3 +48,6 @@ jobs:
           python3 -c 'import shutil,sys; shutil.rmtree(sys.argv[1])' "$stage/evidence"
           rmdir "$stage/intercaller-build-$(id -u)"
           test -z "$(ls -A "$stage")"
+          trap - EXIT
+          rmdir "$stage"
+          echo "Residual files 0, residual bytes 0"
