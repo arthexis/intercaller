@@ -22,3 +22,5 @@ acceptance. No site-specific configuration or credentials are provided.
 ### License
 
 See [LICENSING.md](LICENSING.md) and [LICENSE](LICENSE) for project and third-party terms.
+
+For native builds and browser rehearsals see [disposable build workspaces](docs/build-workspaces.md).

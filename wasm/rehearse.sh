@@ -1,0 +1,24 @@
+#!/bin/bash
+# Run under ci/workspace.py from the checkout root.
+set -eo pipefail
+: "${INTERCALLER_RESULT:?}"
+node wasm/worker_test.mjs
+python3 -m venv --system-site-packages "$RUNNER_TEMP/venv"
+"$RUNNER_TEMP/venv/bin/python" -m pip install --disable-pip-version-check --no-deps websockets==10.4
+ci/pinned-source.sh https://github.com/emscripten-core/emsdk.git c0bb220cb6e6f4e0fabb6f6db9efd53390ef5e56 "$RUNNER_TEMP/emsdk"
+"$RUNNER_TEMP/emsdk/emsdk" install 4.0.23
+"$RUNNER_TEMP/emsdk/emsdk" activate 4.0.23
+mkdir -p "$RUNNER_TEMP/packs" "$RUNNER_TEMP/site"
+(cd "$RUNNER_TEMP/packs"; npm pack --ignore-scripts browsercc@0.1.1 @bjorn3/browser_wasi_shim@0.4.2)
+wasm/stage.sh "$RUNNER_TEMP/site" "$RUNNER_TEMP/packs"
+ci/pinned-source.sh https://github.com/arthexis/c-intercal.git "$(cat wasm/compiler-revision)" "$RUNNER_TEMP/c-intercal" refs/tags/0.30:refs/tags/0.30
+GIT_DIR="$RUNNER_TEMP/c-intercal.git" "$RUNNER_TEMP/c-intercal/ci/build.sh" "$RUNNER_TEMP/build" > "$RUNNER_TEMP/build.log" 2>&1 || { tail -c 8192 "$RUNNER_TEMP/build.log"; exit 1; }
+source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+"$RUNNER_TEMP/c-intercal/wasm/build.sh" "$RUNNER_TEMP/build/candidate" "$RUNNER_TEMP/site/vendor/browsercc/sysroot.tar" "$RUNNER_TEMP/site"
+python3 wasm/asset_sizes.py "$RUNNER_TEMP/site" | tee "$INTERCALLER_RESULT/wasm-sizes.json"
+browser=$(command -v google-chrome || command -v chromium)
+"$RUNNER_TEMP/venv/bin/python" wasm/browser_test.py "$RUNNER_TEMP/site" "$browser" | tee "$INTERCALLER_RESULT/wasm-browser.json"
+ci/source-receipt.sh "$RUNNER_TEMP/c-intercal.git" "$INTERCALLER_RESULT/evidence" wasm/compiler-revision
+cp -R "$RUNNER_TEMP/site/notices" "$INTERCALLER_RESULT/evidence/"
+cp wasm/{rehearse.sh,stage.sh,build_static.py,worker.mjs,transport.js} "$INTERCALLER_RESULT/evidence/"
+(cd "$RUNNER_TEMP/site" && find . -type f -print0 | sort -z | xargs -0 sha256sum) > "$INTERCALLER_RESULT/site.sha256"

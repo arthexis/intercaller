@@ -5,6 +5,8 @@ no parser regeneration, no modification of the supplied source tree.
 """
 import argparse
 import hashlib
+import os
+import sys
 from pathlib import Path
 import shutil
 import subprocess
@@ -21,9 +23,17 @@ def main():
     p.add_argument("--include",type=Path,required=True)
     p.add_argument("--build-dir",type=Path,required=True)
     p.add_argument("--cc",default="gcc")
+    p.add_argument("--keep", action="store_true")
+    p.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)
     a=p.parse_args()
+    if not a.worker:
+        supervisor = HERE.parents[1] / "ci/workspace.py"
+        keep = ["--keep"] if a.keep else []
+        os.execv(sys.executable, [sys.executable, str(supervisor), *keep,
+                 "--output", str(a.build_dir), "--", sys.executable,
+                 str(Path(__file__).resolve()), "--worker", *sys.argv[1:]])
     up=a.source.resolve()
-    d=a.build_dir.resolve()
+    d=Path(os.environ["RUNNER_TEMP"])/"compiler"
     d.mkdir(parents=True,exist_ok=False)
     # A new directory is mandatory; the only patched files are in this copy.
     for name in ("src","buildaux","prebuilt"):
@@ -44,7 +54,8 @@ def main():
     checked([*common,"-c",*oils],d)
     checked([*common,*("src/"+x for x in SOURCE_FILES),"parser.c","lexer.c",
              *(Path(x).with_suffix(".o").name for x in oils),"-o","ick-native"],d)
-    print(d/"ick-native",hashlib.sha256((d/"ick-native").read_bytes()).hexdigest())
+    shutil.move(d/"ick-native", Path(os.environ["INTERCALLER_RESULT"])/"ick-native")
+    print(a.build_dir/"ick-native",hashlib.sha256((Path(os.environ["INTERCALLER_RESULT"])/"ick-native").read_bytes()).hexdigest())
 
 if __name__=="__main__":
     main()
