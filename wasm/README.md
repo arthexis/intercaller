@@ -4,10 +4,10 @@ Related to #5 and c-intercal #20. This is an additive build target, not a replac
 for the ordinary native CLI or local IDE. The static site reuses the existing editor,
 compile-on-edit, diagnostics, stdin, Run and Stop UI.
 
-Emscripten builds the actual C-INTERCAL compiler (C emitter). Browsercc 0.1.1
+Emscripten builds the actual C-INTERCAL compiler (C emitter). The pinned @arthexis/browsercc rebuild
 runs Clang/LLD in WebAssembly to compile that C against the prebuilt WASI runtime.
 Browser WASI shim 0.4.2 runs a fresh module instance with explicit stdin/stdout.
-No compiler RPC, live providers, credentials, deployment, or containers. The emitter toolchain and dependency package versions are pinned; BrowserCC embedded build provenance remains unresolved. The the page fetches local static assets only.
+No compiler RPC, live providers, credentials, deployment, or containers. The emitter and browser compiler inputs are pinned. The page fetches local static assets only.
 
 The initial scope is ordinary INTERCAL, not external C bindings or full language
 coverage. A Worker handles compile and run, Stop terminates it, and a 60-second
@@ -59,3 +59,21 @@ Run each rehearsal in a fresh workspace. Compare the ick.wasm entry in
 site.sha256 across runs, then compare the complete site.sha256 files.
 These hashes cover the original files before compression. The outer
 SHA256SUMS also covers timing measurements which vary between runs.
+
+## Private BrowserCC input
+
+Set INTERCALLER_BROWSERCC to an absolute local path to the original
+browsercc-browser-tested-candidate ZIP (artifact 17556556868 from
+[the pinned rebuild](https://github.com/arthexis/intercaller/actions/runs/51070656394))
+or its unchanged browsercc-candidate/arthexis-browsercc-0.1.1-arthexis.1.tgz.
+Keep the archive outside scratch. See [build workspaces](../docs/build-workspaces.md).
+The private copy remains usable after Actions retention expires. There is
+no fallback to an npm BrowserCC, a CDN, or an SDK rebuild. The shim still
+comes from its pinned npm release.
+
+The ZIP also has an older INTERCAL source snapshot. The staging code ignores
+it. Use the current Intercaller and C-INTERCAL sources for this rehearsal.
+The browsercc/ receipt contains the original BrowserCC sources, recipe,
+license, version record, manifest and package digest. For an intentional
+upgrade, review a new archive, update both pins and the version check,
+and rerun Chromium before accepting it. No package scripts are invoked.

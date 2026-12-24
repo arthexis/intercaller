@@ -9,7 +9,7 @@ let compiles=0, instances=0, fetches=0, failFetch=false, response;
 const context={TextEncoder, TextDecoder, performance, console,
   createIck: async ({printErr})=>({FS:{writeFile(){},readFile(){return 'generated C';}},
     callMain(){printErr('compiler diagnostic'); return 0;}}),
-  compile: async ()=>{compiles++; return {module:{},compileOutput:'link diagnostic'};},
+  compile: async ({flags})=>{assert.equal(flags[0],"--driver-mode=gcc");compiles++; return {module:{},compileOutput:'link diagnostic'};},
   fetch: async ()=>{fetches++; if(failFetch){failFetch=false; throw Error('temporary fetch error');}
     return {ok:true,arrayBuffer:async()=>new ArrayBuffer(0)};},
   WASI: class {constructor(){this.wasiImport={};} start(){return 0;}},

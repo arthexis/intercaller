@@ -19,6 +19,8 @@ jobs:
           sudo apt-get install -y clang-18 llvm-18 patch python3-jsonschema python3-venv
       - name: Disposable browser rehearsal
         run: |
+          # Supply the private, pinned ZIP or TGZ as a local runner input.
+          : "${INTERCALLER_BROWSERCC:?missing BrowserCC input}"
           result=$(mktemp -d "$RUNNER_TEMP/receipts-XXXXXXXX")
           echo "REPORTS=$result/verified" >> "$GITHUB_ENV"
           python3 ci/workspace.py --output "$result/verified" -- bash wasm/rehearse.sh
