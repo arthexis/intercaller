@@ -48,7 +48,7 @@ async function job(data){
         // A transient fetch failure must not poison later attempts in this worker.
         runtime??=loadRuntime().catch(error=>{runtime=null;throw error;});
         const result=await compile({source:generated,fileName:"program.c",
-            flags:["--target=wasm32-wasi","-std=gnu11","-O0","-fno-common","-fwasm-exceptions",
+            flags:["--driver-mode=gcc","--target=wasm32-wasi","-std=gnu11","-O0","-fno-common","-fwasm-exceptions",
                 "-mllvm","-wasm-enable-sjlj","-DICK_HAVE_STDINT_H=1","-I/ick-runtime",
                 "-L/ick-runtime","-lick","-lsetjmp","-lwasi-emulated-signal","-Wl,--max-memory=268435456"],
             extraFiles:await runtime});

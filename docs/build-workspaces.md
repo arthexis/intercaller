@@ -21,6 +21,7 @@ For an offline review of the **recipe**, see wasm/experimental-ci.yml.
 A full local rehearsal needs its network, Chromium and tool prerequisites.
 
 ```sh
+export INTERCALLER_BROWSERCC=/path/to/browsercc-browser-tested-candidate.zip
 python3 ci/workspace.py --output /var/tmp/wasm-review -- bash wasm/rehearse.sh
 (cd /var/tmp/wasm-review && sha256sum -c SHA256SUMS)
 ```
