@@ -30,8 +30,8 @@ jobs:
             mkdir "$RUNNER_TEMP/python-bin"
             ln -s /usr/bin/python3 "$RUNNER_TEMP/python-bin/python3"
             export PATH="$RUNNER_TEMP/python-bin:$PATH"
-            mkdir -p "$RUNNER_TEMP/first" "$RUNNER_TEMP/second"
-            export TMPDIR="$RUNNER_TEMP/first"
+            mkdir -p "$RUNNER_TEMP/first1" "$RUNNER_TEMP/second"
+            export TMPDIR="$RUNNER_TEMP/first1"
             bash <(sed "/^python3 wasm\/asset_sizes/,$ d" wasm/rehearse.sh)
             source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
             cp "$RUNNER_TEMP/site/ick.wasm" "$RUNNER_TEMP/a.wasm"
@@ -46,27 +46,28 @@ jobs:
             done
             diff -u a.txt b.txt | cut -c1-200 | head -80 || true
             python3 - <<"PY"
-            import pathlib,hashlib,itertools
-            def read(f):
-                v=s=0
-                while True:
-                    n=f.read(1)[0]
-                    v|=(n&127)<<s
-                    if n<128:return v
-                    s+=7
-            def sections(name):
-                with open(name,"rb") as f:
-                    f.read(8)
-                    while k:=f.read(1):
-                        size=read(f)
-                        yield k[0],f.read(size)
-            for (k,a),(_,b) in zip(sections("a.wasm"),sections("b.wasm")):
-                print("SECTION",k,len(a),len(b),hashlib.sha256(a).hexdigest(),a==b)
-                if a!=b:
-                    diff=[i for i,(x,y) in enumerate(zip(a,b)) if x!=y]
-                    print("DIFF",len(diff),diff[:12],diff[-12:])
-                    for pos in diff[:1]+diff[-1:]:
-                        for blob in (a,b):
-                            print("CONTEXT","".join(chr(c) if 32<=c<127 else "." for c in blob[max(0,pos-95):pos+100]))
-            PY
+          import re,pathlib
+          a,b=[pathlib.Path(n+".wasm").read_bytes() for n in ("a","b")]
+          paths=[re.findall(rb"/home/runner/[^\x00]*?/perpet\.c",x) for x in (a,b)]
+          assert len(paths[0])==len(paths[1])==1
+          pa,pb=paths[0][0],paths[1][0]
+          assert pa!=pb and a.replace(pa,pb)==b
+          print("ONLY_DIFFERENCE",a.index(pa),len(pa),sum(x!=y for x,y in zip(a,b)))
+          def leb(data,i):
+              v=s=0
+              while True:
+                  n=data[i]
+                  i+=1
+                  v|=(n&127)<<s
+                  if n<128:return v,i
+                  s+=7
+          i=8
+          while i<len(a):
+              kind=a[i]
+              size,start=leb(a,i+1)
+              i=start+size
+              if a[start:i]!=b[start:i]:
+                  print("CHANGED_SECTION",kind,size)
+                  assert kind==11
+          PY
           '
