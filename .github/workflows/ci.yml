@@ -6,68 +6,53 @@ permissions:
   contents: read
 jobs:
   validate:
+    strategy:
+      fail-fast: false
+      matrix:
+        trial: [1, 2, 3]
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-          ref: 7bf47215f7790e3443b3d17e452022121d26f4fc
+          ref: dab40f2273a93a218206a65157a37f7c15b8949f
       - name: Prepare ephemeral toolchain prerequisites
         run: |
-          test "$(git rev-parse HEAD^{tree})" = ac7aa81ac5c5bd97bc9b777a5647dcc620d2f0ee
+          test "$(git rev-parse HEAD^{tree})" = 468f81c3b22c7ff905a6ed40be10962566c053af
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends clang-18 llvm-18 python3-jsonschema python3-venv
+          sudo apt-get install -y --no-install-recommends clang-18 llvm-18 patch python3-jsonschema python3-venv
           node -v
       - name: Compile emitter and WASI runtime, exercise Chromium and verify cleanup
         shell: bash
         run: |
           set -euo pipefail
-          stage=$(mktemp -d "$RUNNER_TEMP/isolated-XXXXXXXX")
+          stage=$(mktemp -d "$RUNNER_TEMP/trial-${{ matrix.trial }}-XXXXXXXX")
           export RUNNER_TEMP="$stage"
           trap 'echo "Residual files $(find "$stage" -type f | wc -l)"' EXIT
-          /usr/bin/python3 ci/workspace.py -- bash -eo pipefail -c '
+          /usr/bin/python3 ci/workspace.py --output "$stage/evidence" -- bash -eo pipefail -c '
             mkdir "$RUNNER_TEMP/python-bin"
             ln -s /usr/bin/python3 "$RUNNER_TEMP/python-bin/python3"
             export PATH="$RUNNER_TEMP/python-bin:$PATH"
-            mkdir -p "$RUNNER_TEMP/first1" "$RUNNER_TEMP/second"
-            export TMPDIR="$RUNNER_TEMP/first1"
-            bash <(sed "/^python3 wasm\/asset_sizes/,$ d" wasm/rehearse.sh)
-            source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
-            cp "$RUNNER_TEMP/site/ick.wasm" "$RUNNER_TEMP/a.wasm"
-            export TMPDIR="$RUNNER_TEMP/second"
-            "$RUNNER_TEMP/c-intercal/wasm/build.sh" "$RUNNER_TEMP/build/candidate" "$RUNNER_TEMP/site/vendor/browsercc/sysroot.tar" "$RUNNER_TEMP/site"
-            cp "$RUNNER_TEMP/site/ick.wasm" "$RUNNER_TEMP/b.wasm"
-            cd "$RUNNER_TEMP"
-            sha256sum a.wasm b.wasm
-            for i in a b; do
-              strings -a "$i.wasm" > "$i.txt"
-              grep -E "isolated-|tmp[.]|emscripten-" "$i.txt" | head -20 || true
-            done
-            diff -u a.txt b.txt | cut -c1-200 | head -80 || true
-            python3 - <<"PY"
-          import re,pathlib
-          a,b=[pathlib.Path(n+".wasm").read_bytes() for n in ("a","b")]
-          paths=[re.findall(rb"/home/runner/[^\x00]*?/perpet\.c",x) for x in (a,b)]
-          assert len(paths[0])==len(paths[1])==1
-          pa,pb=paths[0][0],paths[1][0]
-          assert pa!=pb and a.replace(pa,pb)==b
-          print("ONLY_DIFFERENCE",a.index(pa),len(pa),sum(x!=y for x,y in zip(a,b)))
-          def leb(data,i):
-              v=s=0
-              while True:
-                  n=data[i]
-                  i+=1
-                  v|=(n&127)<<s
-                  if n<128:return v,i
-                  s+=7
-          i=8
-          while i<len(a):
-              kind=a[i]
-              size,start=leb(a,i+1)
-              i=start+size
-              if a[start:i]!=b[start:i]:
-                  print("CHANGED_SECTION",kind,size)
-                  assert kind==11
-          PY
+            bash wasm/rehearse.sh
+            (cd "$RUNNER_TEMP/site" && sha256sum -c "$INTERCALLER_RESULT/site.sha256" --quiet)
+            test -s "$RUNNER_TEMP/site/ick.wasm"
+            test -s "$RUNNER_TEMP/site/runtime/libick.a"
+            echo "Verified site files $(wc -l < "$INTERCALLER_RESULT/site.sha256")"
           '
+          cd "$stage/evidence"
+          sha256sum -c SHA256SUMS --quiet
+          sha256sum SHA256SUMS site.sha256
+          echo "Receipt bytes $(find . -type f -printf '%s\n' | awk '{s+=$1} END{print s}')"
+          grep -E " (./ick.wasm|./runtime/libick.a|./ick.mjs)$" site.sha256
+          cat wasm-browser.json
+          cd "$GITHUB_WORKSPACE"
+          test -z "$(git status --porcelain)"
+          test -z "$(find "$stage/intercaller-build-$(id -u)" -mindepth 1 -print -quit)"
+          echo "Empty scratch verified"
+          python3 -c 'import shutil,sys; shutil.rmtree(sys.argv[1])' "$stage/evidence"
+          rmdir "$stage/intercaller-build-$(id -u)"
+          test -z "$(ls -A "$stage")"
+          trap - EXIT
+          rmdir "$stage"
+          echo "Residual files 0, residual bytes 0"
