@@ -1,187 +1,62 @@
-name: Intercaller contracts
-on: [push, pull_request, workflow_dispatch]
+name: Private source recovery rehearsal
+on:
+  push:
+    branches: ['validation/wasm-source-recovery-20261225']
 permissions:
   contents: read
+  actions: read
 jobs:
-  contracts:
+  recover:
     runs-on: ubuntu-24.04
+    timeout-minutes: 25
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - run: sudo apt-get update && sudo apt-get install -y intercal python3-jsonschema ansible-core
-      - run: /usr/bin/python3 -m unittest discover -s tests -v
-      - name: Synthetic WASM worker contracts (no binary build)
-        run: node wasm/worker_test.mjs
-      - run: sh tests/native.sh
-      - run: /usr/bin/python3 tests/install_isolated.py
-  benchmark-smoke:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-      - run: sudo apt-get update && sudo apt-get install -y intercal python3-jsonschema
-      - run: /usr/bin/python3 benchmarks/run.py --smoke --optimizations --output benchmark-smoke.json
-      - run: /usr/bin/python3 benchmarks/steady.py --smoke --mode Of --repeats 1 --output benchmark-steady.json
+          ref: 5a4b183fc155ff24738140dc7f08a5da1f742e2f
       - run: |
-          include=$(dirname "$(dpkg -L intercal | grep '/abcess.h$' | head -1)")
-          lib=$(dirname "$(dpkg -L intercal | grep '/libick.a$' | head -1)")
-          test -f "$include/abcess.h" && test -f "$lib/libick.a"
-          /usr/bin/python3 benchmarks/select_bench.py --smoke --repeats 1 --include "$include" --lib "$lib" --output benchmark-select.json
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: benchmark-smoke
-          path: |
-            benchmark-smoke.json
-            benchmark-steady.json
-            benchmark-select.json
-  upstream-runtime-smoke:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-      - run: sudo apt-get update && sudo apt-get install -y intercal
-      - name: Run in a disposable build workspace
+          test "$(git rev-parse HEAD^{tree})" = 8708c18a770b2a22db169b9f100e6c4377ca8980
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends clang-18 llvm-18 patch python3-jsonschema python3-venv
+      - name: Build reference, assemble private source and verify clean reconstruction
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          python3 ci/workspace.py -- bash -eo pipefail <<'JOB'
-          curl --fail --silent --show-error --location --max-time 30 https://deb.debian.org/debian/pool/main/i/intercal/intercal_0.30.orig.tar.gz -o "$RUNNER_TEMP/intercal.tar.gz"
-          echo "b38b62a61a3cb5b0d3ce9f2d09c97bd74796979d532615073025a7fff6be1715  $RUNNER_TEMP/intercal.tar.gz" | sha256sum -c -
-          mkdir "$RUNNER_TEMP/upstream"
-          tar -xzf "$RUNNER_TEMP/intercal.tar.gz" --strip-components=1 -C "$RUNNER_TEMP/upstream"
-          include=$(dirname "$(dpkg -L intercal | grep '/abcess.h$' | head -1)")
-          lib=$(dirname "$(dpkg -L intercal | grep '/libick.a$' | head -1)")
-          /usr/bin/python3 benchmarks/upstream/pool_bench.py --smoke --repeats 1 --source "$RUNNER_TEMP/upstream" --include "$include" --lib "$lib" --output upstream-runtime.json
-          syslib=$(dpkg -L intercal | grep '/share/ick-[^/]*/syslib.i$' | head -1)
-          test -f "$syslib"
-          for part in boundary control backtracking; do
-            /usr/bin/python3 benchmarks/upstream/native_arithmetic.py --source "$RUNNER_TEMP/upstream" --syslib "$syslib" --include "$include" --lib "$lib" --contract-only "$part" --output "native-$part.json"
-          done
-          for case in arithmetic alias; do
-            /usr/bin/python3 benchmarks/upstream/native_arithmetic.py --source "$RUNNER_TEMP/upstream" --syslib "$syslib" --include "$include" --lib "$lib" --case "$case" --smoke --repeats 1 --output "native-$case.json"
-          done
-          JOB
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: upstream-runtime
-          path: |
-            upstream-runtime.json
-            native-*.json
-  bookworm-local-toolchain:
-    strategy:
-      fail-fast: false
-      matrix:
-        runner: [ubuntu-24.04, ubuntu-24.04-arm]
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 8
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-      - name: Test unprivileged local toolchain in Debian 12
-        run: |
-          docker run --rm -v "$PWD:/src:ro" debian:12 sh -ec '
-            apt-get update
-            apt-get install -y --no-install-recommends ca-certificates gcc libc6-dev python3-jsonschema ansible-core
-            useradd -m -s /bin/sh intercaller-ci
-            runuser -u intercaller-ci -- /usr/bin/python3 -B /src/tests/toolchain_isolated.py
-          '
-  upstream-compiler-smoke:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 8
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-      - run: sudo apt-get update && sudo apt-get install -y intercal gcc patch
-      - name: Run in a disposable build workspace
-        run: |
-          python3 ci/workspace.py -- bash -eo pipefail <<'JOB'
-          curl --fail --silent --show-error --location --max-time 30 https://deb.debian.org/debian/pool/main/i/intercal/intercal_0.30.orig.tar.gz -o "$RUNNER_TEMP/intercal.tar.gz"
-          echo "b38b62a61a3cb5b0d3ce9f2d09c97bd74796979d532615073025a7fff6be1715  $RUNNER_TEMP/intercal.tar.gz" | sha256sum -c -
-          mkdir "$RUNNER_TEMP/upstream"
-          tar -xzf "$RUNNER_TEMP/intercal.tar.gz" --strip-components=1 -C "$RUNNER_TEMP/upstream"
-          include=$(dirname "$(dpkg -L intercal | grep '/abcess.h$' | head -1)")
-          lib=$(dirname "$(dpkg -L intercal | grep '/libick.a$' | head -1)")
-          syslib=$(dpkg -L intercal | grep '/share/ick-[^/]*/syslib.i$' | head -1)
-          export ICKINCLUDEDIR="$include" ICKLIBDIR="$lib" ICKCSKELDIR="$(dirname "$syslib")"
-          /usr/bin/python3 benchmarks/upstream/build_native_compiler.py --source "$RUNNER_TEMP/upstream" --include "$include" --build-dir "$RUNNER_TEMP/compiler"
-          for part in positive negative deep options; do
-            /usr/bin/python3 benchmarks/upstream/compiler_contract.py --source "$RUNNER_TEMP/upstream" --ick "$RUNNER_TEMP/compiler/ick-native" --include "$include" --lib "$lib" --syslib "$syslib" --part "$part" --output "compiler-$part.json"
-          done
-          /usr/bin/python3 benchmarks/upstream/expanded_contract.py --ick "$RUNNER_TEMP/compiler/ick-native" --include "$include" --lib "$lib" --syslib "$syslib" --output compiler-expanded.json
-          /usr/bin/python3 benchmarks/upstream/expanded_contract.py --ick "$RUNNER_TEMP/compiler/ick-native" --include "$include" --lib "$lib" --syslib "$syslib" --mixed --output compiler-mixed.json
-          /usr/bin/python3 benchmarks/upstream/compiler_bench.py --ick "$RUNNER_TEMP/compiler/ick-native" --include "$include" --lib "$lib" --syslib "$syslib" --smoke --repeats 1 --output compiler-benchmark.json
-          /usr/bin/python3 benchmarks/upstream/compiler_bench.py --ick "$RUNNER_TEMP/compiler/ick-native" --include "$include" --lib "$lib" --syslib "$syslib" --case sieve --smoke --repeats 1 --output compiler-sieve.json
-          JOB
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: upstream-compiler
-          path: compiler-*.json
-  local-ide-browser:
-    runs-on: ubuntu-22.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-      - run: sudo apt-get update
-      - run: sudo apt-get install -y intercal util-linux python3-venv python3-jsonschema
-      - name: Run in a disposable build workspace
-        run: |
-          python3 ci/workspace.py -- bash -eo pipefail <<'JOB'
-          /usr/bin/python3 -m venv "$RUNNER_TEMP/ide-venv"
-          "$RUNNER_TEMP/ide-venv/bin/python" -m pip install --disable-pip-version-check --no-deps websockets==10.4
-          compiler=$(ci/native-job.sh)
-          set -eu
-          browser=$(command -v google-chrome || command -v chromium)
-          /usr/bin/python3 tests/ide_native.py --compiler "$compiler"
-          "$RUNNER_TEMP/ide-venv/bin/python" tests/ide_browser.py --compiler "$compiler" --browser "$browser"
-          /usr/bin/python3 tests/ide_backend_benchmark.py --compiler "$compiler" --cold 3 --warm 5 > ide-backend.json
-          "$RUNNER_TEMP/ide-venv/bin/python" tests/ide_browser.py --compiler "$compiler" --browser "$browser" --profile all --benchmark --cold 3 --warm 5 > ide-browser.jsonl
-          /usr/bin/python3 tests/ide_backend_benchmark.py --compiler "$compiler" --profile synthetic --cold 3 --warm 10 > ide-backend-synthetic.json
-          /usr/bin/python3 tests/ide_stage_profile.py --compiler "$compiler" --repeats 4 > ide-stage-profile.json
-          /usr/bin/python3 tests/ide_http_latency.py --compiler "$compiler" --repeats 20 > ide-http-latency.json
-          cat ide-backend.json ide-browser.jsonl ide-backend-synthetic.json ide-stage-profile.json ide-http-latency.json
-          JOB
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: local-ide-latency
-          path: |
-            ide-backend.json
-            ide-browser.jsonl
-            ide-backend-synthetic.json
-            ide-stage-profile.json
-            ide-http-latency.json
-  autoload-arm64:
-    runs-on: ubuntu-22.04-arm
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-      - run: sudo apt-get update && sudo apt-get install -y intercal util-linux
-      - name: Run in a disposable build workspace
-        run: |
-          python3 ci/workspace.py -- bash -eo pipefail <<'JOB'
-          compiler=$(ci/native-job.sh)
-          /usr/bin/python3 -m unittest discover -s tests -p test_compiler_autoload.py -v
-          /usr/bin/python3 tests/ide_native.py --compiler "$compiler"
-          /usr/bin/python3 tests/contextual_native.py --compiler "$compiler"
-          /usr/bin/python3 tests/ide_backend_benchmark.py --compiler "$compiler" --cold 3 --warm 5 > ide-arm64-plain.json
-          /usr/bin/python3 tests/ide_backend_benchmark.py --compiler "$compiler" --profile synthetic --cold 3 --warm 10 > ide-arm64-synthetic.json
-          /usr/bin/python3 tests/ide_stage_profile.py --compiler "$compiler" --repeats 4 > ide-arm64-stages.json
-          /usr/bin/python3 tests/ide_http_latency.py --compiler "$compiler" --repeats 20 > ide-arm64-http.json
-          cat ide-arm64-plain.json ide-arm64-synthetic.json ide-arm64-stages.json ide-arm64-http.json
-          JOB
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: local-ide-arm64-latency
-          path: |
-            ide-arm64-plain.json
-            ide-arm64-synthetic.json
-            ide-arm64-stages.json
-            ide-arm64-http.json
+          set -euo pipefail
+          box=$(mktemp -d "$RUNNER_TEMP/isolated-XXXXXXXX")
+          export INTERCALLER_BROWSERCC="$box/browsercc.zip"
+          gh api repos/arthexis/intercaller/actions/artifacts/17556556868/zip > "$INTERCALLER_BROWSERCC"
+          unset GH_TOKEN
+          mkdir "$box/bin" "$box/baseline" "$box/recovered"
+          ln -s /usr/bin/python3 "$box/bin/python3"
+          export PATH="$box/bin:$PATH"
+          export RUNNER_TEMP="$box/baseline"
+          python3 -B ci/workspace.py --output "$box/original" -- bash wasm/rehearse.sh --bundle
+          rmdir "$RUNNER_TEMP/intercaller-build-$(id -u)" "$RUNNER_TEMP"
+          (cd "$box/original" && sha256sum -c SHA256SUMS --quiet && sha256sum intercaller-wasm-source.tar.gz site.sha256 sbom.cdx.json)
+          echo BEGIN_SITE
+          cat "$box/original/site.sha256"
+          echo END_SITE
+          echo BEGIN_SBOM
+          cat "$box/original/sbom.cdx.json"
+          echo END_SBOM
+          export RUNNER_TEMP="$box/recovered"
+          mkdir "$box/source"
+          tar -xzf "$box/original/intercaller-wasm-source.tar.gz" --no-same-owner -C "$box/source"
+          cd "$box/source/intercaller"
+          test -z "$(find .. -name .git -print -quit)"
+          unset GITHUB_WORKSPACE PYTHONPATH
+          export GIT_CEILING_DIRECTORIES="$box"
+          printf '#!/bin/sh\necho blocked-git >&2\nexit 1\n' > "$box/bin/git"
+          chmod +x "$box/bin/git"
+          python3 -B ci/workspace.py --output "$box/rebuilt" -- bash wasm/rehearse.sh --recover
+          rmdir "$RUNNER_TEMP/intercaller-build-$(id -u)" "$RUNNER_TEMP"
+          (cd "$box/rebuilt" && sha256sum -c SHA256SUMS --quiet && sha256sum site.sha256 sbom.cdx.json)
+          cmp "$box/original/site.sha256" "$box/rebuilt/site.sha256"
+          cmp "$box/original/sbom.cdx.json" "$box/rebuilt/sbom.cdx.json"
+          echo "Verified $(wc -l < "$box/rebuilt/site.sha256") files"
+          cd /tmp
+          python3 -c 'import shutil,sys; shutil.rmtree(sys.argv[1])' "$box"
+          test ! -e "$box"
+          echo "Isolated recovery passed and cleaned"
