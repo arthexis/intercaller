@@ -1,0 +1,135 @@
+name: Audited Intercaller Wasm release
+
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Rehearse only, or rebuild and publish the exact audited pair
+        type: choice
+        options: [verify, publish]
+        default: verify
+        required: true
+      confirm_tag:
+        description: For publish only, type the complete audited wasm- tag
+        type: string
+        default: ''
+
+permissions: {}
+concurrency:
+  group: intercaller-wasm-c68889f4
+  cancel-in-progress: false
+
+jobs:
+  rebuild:
+    if: github.repository == 'arthexis/intercaller' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      archive: ${{ steps.transfer.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          path: gate
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: c68889f4d4f508620cafb597a6993f586877e202
+          persist-credentials: false
+          path: source
+      - name: Retrieve original reviewed BrowserCC input
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          api=repos/arthexis/intercaller/actions/artifacts/17556556868
+          gh api "$api" | jq -e '.expired == false and .workflow_run.id == 51070656394 and .workflow_run.head_sha == "01e2c4be8ea25c809281738f1f45aa5ae5503ef0"'
+          gh api "$api/zip" > "$RUNNER_TEMP/browsercc.zip"
+          echo "9bcdeae695721a5ac0d3af5a5ab638d508ac09870384fd0d7de616feda483ec2  $RUNNER_TEMP/browsercc.zip" | sha256sum -c -
+      - name: Prepare pinned Debian LLVM tools outside the checkout
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y python3-jsonschema python3-venv libedit2 libxml2 libpfm4 patch
+          tools=$(mktemp -d "$RUNNER_TEMP/llvm.XXXXXXXX")
+          while read -r digest path; do
+            curl --fail --silent --show-error --max-time 180 --retry 2 "https://deb.debian.org/debian/$path" -o "$tools/input.deb"
+            echo "$digest  $tools/input.deb" | sha256sum -c -
+            dpkg-deb -x "$tools/input.deb" "$tools"
+          done < gate/ci/wasm-llvm.sha256
+          echo "LLVM_ROOT=$tools" >> "$GITHUB_ENV"
+      - name: Rebuild using the audited tree and real Chromium acceptance
+        working-directory: source
+        run: |
+          set -euo pipefail
+          umask 022
+          test "$(git rev-parse HEAD)" = c68889f4d4f508620cafb597a6993f586877e202
+          test "$(git rev-parse HEAD^{tree})" = e9d1a56273e93850bb195bd394869fb9d3ecd2b1
+          export PATH="$LLVM_ROOT/usr/bin:/usr/bin:$PATH"
+          export LD_LIBRARY_PATH="$LLVM_ROOT/usr/lib/x86_64-linux-gnu"
+          export INTERCALLER_BROWSERCC="$RUNNER_TEMP/browsercc.zip"
+          clang-18 --version
+          node --version
+          npm --version
+          scratch=$(mktemp -d "$RUNNER_TEMP/supervisor.XXXXXXXX")
+          RUNNER_TEMP="$scratch" /usr/bin/python3 ci/workspace.py --output "$RUNNER_TEMP/result" -- bash wasm/rehearse.sh --pair
+          (cd "$RUNNER_TEMP/result" && sha256sum --quiet -c SHA256SUMS)
+          /usr/bin/python3 -I ../gate/ci/wasm_release.py stage "$RUNNER_TEMP/result" "$RUNNER_TEMP/offer"
+      - name: Transfer only the five byte-matched files
+        id: transfer
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: verified-c68889f4-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/offer/
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+  publish:
+    needs: rebuild
+    if: >-
+      github.repository == 'arthexis/intercaller' && github.ref == 'refs/heads/main' &&
+      inputs.operation == 'publish' &&
+      inputs.confirm_tag == 'wasm-c68889f4d4f508620cafb597a6993f586877e202'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: ci/wasm_release.py
+          sparse-checkout-cone-mode: false
+      - name: Independently verify this run's data-only handoff
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARCHIVE: ${{ needs.rebuild.outputs.archive }}
+        run: |
+          set -euo pipefail
+          [[ "$ARCHIVE" =~ ^[0-9]+$ ]]
+          api="repos/arthexis/intercaller/actions/artifacts/$ARCHIVE"
+          gh api "$api" | jq -e --arg run "$GITHUB_RUN_ID" '(.workflow_run.id | tostring) == $run'
+          gh api "$api/zip" > "$RUNNER_TEMP/assets.zip"
+          python3 -I ci/wasm_release.py receive "$RUNNER_TEMP/assets.zip" "$RUNNER_TEMP/offer"
+      - name: Check draft digests before publishing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CONFIRM_TAG: ${{ inputs.confirm_tag }}
+        run: python3 -I ci/wasm_release.py publish "$RUNNER_TEMP/offer"
+
+  verify-public:
+    needs: publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Check public tag and all five downloads without credentials
+        run: python3 -I ci/wasm_release.py anonymous
