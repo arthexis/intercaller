@@ -1,7 +1,11 @@
 --- a/wasm/build.sh
 +++ b/wasm/build.sh
-@@ -30,6 +30,7 @@
-     (work/Path(src).name).write_text(source.replace(old,new))
+@@ -28,8 +28,10 @@
+     if source.count(old)!=1:
+         raise SystemExit("WASM ABI adapter needs review: "+src)
+-    (work/Path(src).name).write_text(source.replace(old,new))
++    notice="/* Arthexis Wasm ABI changes, 2026-12-06. */ "
++    (work/Path(src).name).write_text(notice+source.replace(old,new))
  PYCODE
  emcc -O0 -g2 -Wl,--fatal-warnings -fno-common -Wno-implicit-function-declaration -I. -Isrc \
 +  "-fmacro-prefix-map=$work=/intercaller/wasm" \

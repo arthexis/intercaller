@@ -40,6 +40,8 @@ def distribution(samples):
 async def run(page,url):
     await page.load(url)
     assert await page.js("""document.querySelector('a[href="./notices/index.html"]') !== null""")
+    assert await page.js("""document.querySelector('a[href="./notices/c-intercal-COPYING.txt"]')
+        && document.body.innerText.includes("No warranty. Redistribution permitted")""")
     await page.click("run")
     cold=await check(page,"completed","42\n")
     await page.click("run")

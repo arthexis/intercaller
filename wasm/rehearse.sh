@@ -4,12 +4,12 @@ set -eo pipefail
 : "${INTERCALLER_RESULT:?}"
 mode=${1:-standard}
 case "$mode" in
-  standard|--bundle) revision=$(git rev-parse HEAD) ;;
+  standard|--bundle|--pair) revision=$(git rev-parse HEAD) ;;
   --recover)
     bundle=$(cd .. && pwd)
     revision=$(python3 -B -m wasm.source_bundle prepare)
     ;;
-  *) echo "Usage: bash wasm/rehearse.sh [--bundle|--recover]" >&2; exit 2 ;;
+  *) echo "Usage: bash wasm/rehearse.sh [--bundle|--pair|--recover]" >&2; exit 2 ;;
 esac
 python3 wasm/stage_browsercc.py "${INTERCALLER_BROWSERCC:?provide the verified BrowserCC ZIP or TGZ}" \
   "$RUNNER_TEMP/site" "$INTERCALLER_RESULT/browsercc"
@@ -32,6 +32,7 @@ if [ "$mode" = --recover ]; then
 else
   compiler="$RUNNER_TEMP/c-intercal"
   ci/pinned-source.sh https://github.com/arthexis/c-intercal.git "$(cat wasm/compiler-revision)" "$RUNNER_TEMP/c-intercal" refs/tags/0.30:refs/tags/0.30
+  python3 -B wasm/changes.py "$compiler"
   GIT_DIR="$RUNNER_TEMP/c-intercal.git" "$RUNNER_TEMP/c-intercal/ci/build.sh" "$RUNNER_TEMP/build" > "$RUNNER_TEMP/build.log" 2>&1 || { tail -c 8192 "$RUNNER_TEMP/build.log"; exit 1; }
 fi
 source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
@@ -64,9 +65,12 @@ cp -R "$RUNNER_TEMP/site/notices" "$INTERCALLER_RESULT/evidence/"
 cp wasm/{source_bundle.py,RECOVERY.md,components.py,sbom.py,notices.sha256,rehearse.sh,stage_browsercc.py,compiler-paths.patch,stage.sh,build_static.py,worker.mjs,transport.js} "$INTERCALLER_RESULT/evidence/"
 (cd "$RUNNER_TEMP/site" && find . -type f -print0 | sort -z | xargs -0 sha256sum) > "$INTERCALLER_RESULT/site.sha256"
 
-if [ "$mode" = --bundle ]; then
+if [ "$mode" = --bundle ] || [ "$mode" = --pair ]; then
   python3 -B -m wasm.source_bundle create
   (cd "$INTERCALLER_RESULT" && sha256sum intercaller-wasm-source.tar.gz site.sha256 sbom.cdx.json)
+  if [ "$mode" = --pair ]; then
+    python3 -B -m wasm.delivery pair "$RUNNER_TEMP/site" "$INTERCALLER_RESULT"
+  fi
 elif [ "$mode" = --recover ]; then
   cmp "$bundle/site.sha256" "$INTERCALLER_RESULT/site.sha256"
   cmp "$bundle/sbom.cdx.json" "$INTERCALLER_RESULT/sbom.cdx.json"
