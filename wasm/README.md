@@ -116,3 +116,13 @@ This inventory covers staged distribution materials. It is not a full build
 host inventory, a redistribution approval, or a substitute for a corresponding
 source bundle. Before distribution, reconcile any upstream changes and
 verify a clean rebuild from the matching source and build instructions.
+
+## Private source recovery rehearsal
+
+From a clean checkout with the private input described above, add
+`--bundle` after `bash wasm/rehearse.sh` inside the workspace command.
+This explicitly fetches pinned Emscripten and shim sources in scratch.
+The verified output also contains intercaller-wasm-source.tar.gz.
+Retain SHA256SUMS separately. Follow [RECOVERY.md](RECOVERY.md) in a new
+directory with only the authenticated archive and external prerequisites.
+No binary upload or publication step is part of either command.

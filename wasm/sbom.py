@@ -42,7 +42,7 @@ def credits(components):
              '<a href="../index.html">Intercaller</a> · <a href="../sbom.cdx.json">CycloneDX inventory</a>',
              '<h1>Licenses and credits</h1>',
              '<p>Experimental build for private review. Distributed components retain their own terms. '
-             'The links identify sources and notices. The matching source bundle is still pending.</p>']
+             'The links identify sources and notices. See the matching private source bundle for build instructions.</p>']
     for ref, c in sorted(components.items()):
         parts.append(f'<h2 id="{ref}">{escape(c.name)} {escape(c.version)}</h2>')
         parts.append(f'<p>{escape(c.license or "Multiple terms, see notices")} · '
