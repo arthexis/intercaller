@@ -77,3 +77,42 @@ The browsercc/ receipt contains the original BrowserCC sources, recipe,
 license, version record, manifest and package digest. For an intentional
 upgrade, review a new archive, update both pins and the version check,
 and rerun Chromium before accepting it. No package scripts are invoked.
+
+## Licenses, credits and inventory
+
+The private rehearsal builds a linked credits page at notices/index.html
+and a CycloneDX 1.6 JSON inventory at sbom.cdx.json. Both are kept in
+the verified results (the credits under evidence/notices). The editor
+links to the credits. Open them locally after staging. No external fetch
+is needed to read the notices. Source links are optional navigation.
+
+The inventory records the Intercaller commit, C-INTERCAL revision, BrowserCC
+package digest, upstream component references, applicable license expressions
+and notice paths. The sysroot and wasi-libc have multiple terms. Their
+component notices take precedence over any short summary. Component edges
+describe included materials and their attributions, not necessarily runtime
+calls. Allocator credits are retained at the source-package level. Unknown
+individual versions are omitted. See components.py for the mapping.
+
+File entries hash the exact site payload, credits and notices. The full tar
+digest covers all sysroot headers. Paths with a !/ separator identify
+libraries and startup objects inside the tar without extracting them.
+The SBOM excludes itself. The outer site.sha256 includes the SBOM.
+Run the following against the finished site from the same revision.
+
+```sh
+python3 -m wasm.sbom --verify "$SITE" "$(git rev-parse HEAD)"
+```
+
+A new component requires an explicit owner and attribution. Compare changed
+license texts to the pinned input before updating notices.sha256. Review
+the flags and recipe changes when updating the compiler. The Bison notice
+is from prebuilt/parser.c in the verified 0.30 archive (trailing spaces
+removed). The separate ick-wrap.c permission comes from the pinned fork.
+The license text for Intercaller and C-INTERCAL is identical. BrowserCC's
+package includes LLVM, Emscripten and WASI notices used by multiple components.
+
+This inventory covers staged distribution materials. It is not a full build
+host inventory, a redistribution approval, or a substitute for a corresponding
+source bundle. Before distribution, reconcile any upstream changes and
+verify a clean rebuild from the matching source and build instructions.

@@ -15,7 +15,8 @@ start=page.index("async function post(path, data){")
 end=page.index("async function start(mode, automatic=false){",start)
 page=page[:start]+(ROOT/"wasm/transport.js").read_text()+"\n"+page[end:]
 page=page.replace("Native INTERCAL · trusted local source only · no live providers",
-                  "WebAssembly prototype · entirely local to this browser · plain INTERCAL")
+                  'WebAssembly prototype · entirely local to this browser · plain INTERCAL · '
+                  '<a href="./notices/index.html">Licenses and credits</a>')
 page=page.replace('<option value="synthetic">Autoload synthetic extensions</option>','')
 page=page.replace('<button id="demo">Load identity example</button>',
                   '<button id="demo" hidden>Load identity example</button>')
