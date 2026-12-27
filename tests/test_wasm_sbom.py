@@ -52,6 +52,10 @@ class WasmInventory(unittest.TestCase):
         edges = {n["ref"]: set(n["dependsOn"]) for n in doc["dependencies"]}
         self.assertEqual(refs, set().union(*edges.values()))
         self.assertIn(sbom.SYSROOT + "!/lib/wasm32-wasi/libc.a", edges["wasi-libc"])
+        for ref in ("clang", "lld"):
+            self.assertIn("notices/llvm-support.txt", edges[ref])
+        self.assertIn("tre", edges["musl"])
+        self.assertIn("notices/musl-tre.txt", edges["tre"])
         self.assertIn("runtime/libick.a", edges["runtime"])
         self.assertIn("notices/ick-wrap.txt", edges["skeleton"])
         self.assertNotIn("notices/ick-wrap.txt", edges["runtime"])
@@ -89,3 +93,14 @@ class WasmInventory(unittest.TestCase):
         license_file.symlink_to(self.site / "index.html")
         with self.assertRaisesRegex(ValueError, "unsafe"):
             sbom.inventory(self.site, self.revision)
+
+
+class SiteNotices(unittest.TestCase):
+    def test_site_notice_sources(self):
+        locks = sbom.reviewed_notices()
+        root = sbom.HERE / "site_notices"
+        for name in ("INTERCALLER.md", "llvm-support.txt", "musl-tre.txt"):
+            content = (root / name).read_bytes()
+            self.assertEqual(hashlib.sha256(content).hexdigest(), locks[name])
+        self.assertIn("libick.a", (root / "INTERCALLER.md").read_text())
+        self.assertNotIn("This source-only release", (root / "INTERCALLER.md").read_text())

@@ -126,3 +126,14 @@ The verified output also contains intercaller-wasm-source.tar.gz.
 Retain SHA256SUMS separately. Follow [RECOVERY.md](RECOVERY.md) in a new
 directory with only the authenticated archive and external prerequisites.
 No binary upload or publication step is part of either command.
+
+## Additional browser notices
+
+Keep the source checkout disclosure separate from the browser build.
+The additional files in site_notices/ are staged alongside the original
+vendor notices. The BrowserCC tarball stays unchanged. Its own redistribution
+requires a separate review. Recheck the LLVM Support notices against the
+listed paths at the pinned LLVM commit and the TRE notice against all four
+listed files at the wasi-libc pin. Retain the full license blocks when
+updating notices.sha256. The inventory does not determine which individual
+functions survived linking. Generate fresh receipts after changing notices.
