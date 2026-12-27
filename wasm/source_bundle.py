@@ -9,6 +9,8 @@ import re
 import subprocess
 import tarfile
 
+from wasm.sbom import BOM, CREDITS, SYSROOT, reviewed_notices
+from wasm.components import assets
 from wasm.stage_browsercc import PACKAGE_SHA256, EVIDENCE, verified_bytes
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -78,6 +80,37 @@ def write_bundle(output, inputs, metadata):
             raise RuntimeError("source compression failed")
 
 
+def check_receipts(site, sbom, revision):
+    """Bind the complete outer site inventory to the archived CycloneDX files."""
+    doc = json.loads(sbom)
+    if doc["metadata"]["component"]["version"] != revision:
+        raise ValueError("SBOM and build revision differ")
+    notices = {"notices/" + name: value for name, value in reviewed_notices().items()}
+    expected = set(assets()) | set(notices) | {CREDITS}
+    files = {}
+    for item in doc["components"]:
+        if item["type"] != "file":
+            continue
+        name = item["bom-ref"]
+        if name.startswith(SYSROOT + "!/"):
+            continue  # The outer receipt covers the tar itself.
+        if name != item["name"] or name in files or name not in expected:
+            raise ValueError(f"unexpected SBOM file: {name}")
+        entry, = item["hashes"]
+        value = entry["content"]
+        if entry["alg"] != "SHA-256" or not re.fullmatch("[a-f0-9]{64}", value):
+            raise ValueError(f"invalid SBOM digest: {name}")
+        if name in notices and value != notices[name]:
+            raise ValueError(f"unreviewed notice: {name}")
+        files[name] = value
+    if files.keys() != expected:
+        raise ValueError("incomplete SBOM file inventory")
+    files[BOM] = sha(sbom)
+    lines = site.decode().splitlines()
+    if sorted(lines) != sorted(f"{value}  ./{name}" for name, value in files.items()):
+        raise ValueError("site manifest differs from SBOM")
+
+
 def verify(base):
     manifest = base / "SOURCE.json"
     if manifest.is_symlink() or not manifest.is_file():
@@ -93,6 +126,8 @@ def verify(base):
             actual[name] = {"sha256": sha(p.read_bytes()), "executable": bool(p.stat().st_mode & 0o111)}
     if actual != doc["files"] or not re.fullmatch("[a-f0-9]{40}", doc["intercaller"]):
         raise ValueError("source contents do not match the manifest")
+    check_receipts((base / "site.sha256").read_bytes(), (base / BOM).read_bytes(),
+                   doc["intercaller"])
     return doc
 
 
@@ -140,9 +175,7 @@ def create(work, result):
         raise ValueError("upstream digest mismatch")
     site = (result / "site.sha256").read_bytes()
     sbom = (result / "sbom.cdx.json").read_bytes()
-    if (json.loads(sbom)["metadata"]["component"]["version"] != revision
-            or f"{sha(sbom)}  ./sbom.cdx.json" not in site.decode().splitlines()):
-        raise ValueError("SBOM and build revision differ")
+    check_receipts(site, sbom, revision)
 
     def inputs():
         yield "README.md", (ROOT / "wasm/RECOVERY.md").read_bytes(), False
