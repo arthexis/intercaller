@@ -137,3 +137,5 @@ listed paths at the pinned LLVM commit and the TRE notice against all four
 listed files at the wasi-libc pin. Retain the full license blocks when
 updating notices.sha256. The inventory does not determine which individual
 functions survived linking. Generate fresh receipts after changing notices.
+
+For local paired ZIP builds, source delivery and release review see [DISTRIBUTION.md](DISTRIBUTION.md).

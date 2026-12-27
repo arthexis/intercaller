@@ -16,7 +16,11 @@ end=page.index("async function start(mode, automatic=false){",start)
 page=page[:start]+(ROOT/"wasm/transport.js").read_text()+"\n"+page[end:]
 page=page.replace("Native INTERCAL · trusted local source only · no live providers",
                   'WebAssembly prototype · entirely local to this browser · plain INTERCAL · '
-                  '<a href="./notices/index.html">Licenses and credits</a>')
+                  '<a href="./notices/index.html">Licenses and credits</a><br>'
+                  'C-INTERCAL © 1996 Eric S. Raymond, © 2006–2008 Alex Smith and contributors. '
+                  'No warranty. Redistribution permitted under '
+                  '<a href="./notices/c-intercal-COPYING.txt">GPL v2 or later</a> '
+                  'for covered code. Other terms apply to dependencies.')
 page=page.replace('<option value="synthetic">Autoload synthetic extensions</option>','')
 page=page.replace('<button id="demo">Load identity example</button>',
                   '<button id="demo" hidden>Load identity example</button>')

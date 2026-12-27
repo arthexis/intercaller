@@ -9,6 +9,7 @@ import re
 import subprocess
 import tarfile
 
+from wasm.changes import check_pin, marked
 from wasm.sbom import BOM, CREDITS, SYSROOT, reviewed_notices
 from wasm.components import assets
 from wasm.stage_browsercc import PACKAGE_SHA256, EVIDENCE, verified_bytes
@@ -166,6 +167,7 @@ def create(work, result):
     if git(ROOT, "status", "--porcelain", "--untracked-files=no"):
         raise ValueError("tracked source changes require a fresh committed rehearsal")
     compiler = (ROOT / "wasm/compiler-revision").read_text().strip()
+    check_pin(compiler)
     fork = work / "c-intercal.git"
     if git(fork, "rev-parse", "0.30^{commit}").decode().strip() != BASE:
         raise ValueError("unexpected upstream tag")
@@ -184,14 +186,15 @@ def create(work, result):
         yield "overlay.txt", overlay, False
         yield "intercal_0.30.orig.tar.gz", upstream, False
         yield from sources(ROOT, revision, "intercaller")
-        yield from sources(fork, compiler, "c-intercal")
+        for path, data, executable in sources(fork, compiler, "c-intercal"):
+            yield path, marked(path.removeprefix("c-intercal/"), data), executable
         yield from sources(work / "emsdk.git", EMSDK, "emsdk")
         for name, (_, ref, paths) in EXTRA.items():
             yield from sources(work / (name + ".git"), ref, name, paths)
         raw = verified_bytes(Path(os.environ["INTERCALLER_BROWSERCC"]))
         with tarfile.open(fileobj=io.BytesIO(raw), mode="r:gz") as package:
             for entry in package:
-                if entry.name.removeprefix("package/") in EVIDENCE:
+                if entry.name.removeprefix("package/") in EVIDENCE | {"README.md", "dist/index.d.ts"}:
                     yield "browsercc/" + Path(entry.name).name, package.extractfile(entry).read(), False
 
     write_bundle(result / "intercaller-wasm-source.tar.gz", inputs(), {
